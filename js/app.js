@@ -1,0 +1,579 @@
+/* 數學練習：主程式（名稱與稱呼在 js/site.js） */
+(function () {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const { esc, rich } = R;
+  const app = $('#app');
+  const ROUND = 10;
+  const TYPE_NAME = { tf: '是非題', choice: '選擇題', fill: '填空題', match: '連連看', order: '排順序', write: '手寫算式' };
+  const banks = {};
+  const touchFirst = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
+
+  function deviceName() {
+    const ua = navigator.userAgent;
+    if (/Android/i.test(ua)) return 'Android';
+    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
+    if (/iPhone/.test(ua)) return 'iPhone';
+    return '電腦';
+  }
+  function toast(msg, ms = 1800) {
+    const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), ms);
+  }
+  function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+  function loadBank(g) {
+    if (banks[g.id]) return Promise.resolve(banks[g.id]);
+    if (window.QBANK && QBANK[g.id]) return Promise.resolve(banks[g.id] = QBANK[g.id]);
+    return new Promise((ok, fail) => {
+      const s = document.createElement('script');
+      s.src = 'data/' + g.file + '?v=' + Date.now();
+      s.onload = () => (window.QBANK && QBANK[g.id]) ? ok(banks[g.id] = JSON.parse(JSON.stringify(QBANK[g.id]).split('〈主角〉').join(SITE.qname))) : fail(new Error('題庫格式錯誤'));
+      s.onerror = () => fail(new Error('找不到題庫檔 ' + g.file));
+      document.head.appendChild(s);
+    });
+  }
+
+  function renderNet() {
+    const n = $('#net');
+    const q = Store.pendingCount();
+    if (Store.localOnly) { n.className = 'net ok'; n.textContent = '📱 紀錄存在這台'; n.title = '紀錄只存在這台裝置的瀏覽器裡'; }
+    else if (Store.online) { n.className = 'net ok'; n.textContent = '🟢 已連上 NAS'; n.title = ''; }
+    else { n.className = 'net off'; n.textContent = '🟠 暫存在這台' + (q ? `（${q} 筆待上傳）` : ''); n.title = Store.reason; }
+  }
+  Store.onChange(renderNet);
+  $('#net').addEventListener('click', () => { if (Store.localOnly) { toast('紀錄存在這台裝置的瀏覽器裡，換裝置或清除瀏覽資料就看不到了'); return; } toast(Store.online ? '紀錄都存在 NAS 上' : Store.reason + '，正在重試…'); Store.sync(); });
+
+  /* ---------------- 首頁 ---------------- */
+  function viewHome() {
+    app.innerHTML = `
+      <section class="hero"><h1>${esc(SITE.hello)}</h1></section>
+      <div class="grades">${GRADES.map(g => `
+        <a class="grade ${g.ready ? '' : 'soon'}" ${g.ready ? `href="#/g/${g.id}"` : ''}>
+          <span class="gname">${g.name}</span><span class="gfull">${g.full}</span>
+          ${g.ready ? '' : '<span class="tag">準備中</span>'}
+        </a>`).join('')}</div>
+      <div class="foot-links">
+        <a href="#/train" class="btn">✏️ 教電腦認識我的字</a>
+        <a href="#/parent" class="btn">👨‍👩‍👧 家長區</a>
+      </div>`;
+  }
+
+  /* ---------------- 單元列表 ---------------- */
+  async function viewGrade(gid) {
+    const g = GRADES.find(x => x.id === gid);
+    if (!g || !g.ready) return viewMsg('這一冊還在準備中喔！');
+    app.innerHTML = '<p class="loading">載入中…</p>';
+    let bank;
+    try { bank = await loadBank(g); } catch (e) { return viewMsg(e.message); }
+    const L = Store.latestByQ();
+    const cards = bank.units.map((u, i) => {
+      const total = u.questions.length;
+      let done = 0, right = 0, wrong = 0;
+      u.questions.forEach(q => { const s = L[q.id]; if (s) { done++; s.last.correct ? right++ : wrong++; } });
+      const pct = Math.round(done / total * 100);
+      return `<div class="unit">
+        <div class="unum">${i + 1}</div>
+        <div class="uinfo"><b>${esc(u.title)}</b><small>${esc(u.desc || '')}</small>
+          <div class="progress"><i style="width:${pct}%"></i></div>
+          <small>做過 ${done}/${total} 題・目前答對 ${right} 題${wrong ? `・<span class="bad">待加強 ${wrong} 題</span>` : ''}</small></div>
+        <div class="ubtns">
+          <a class="btn primary" href="#/play/${gid}/${u.id}/new">${done < total ? '開始練習' : '再練一次'}</a>
+          ${wrong ? `<a class="btn" href="#/play/${gid}/${u.id}/wrong">錯題重練</a>` : ''}
+        </div></div>`;
+    }).join('');
+    app.innerHTML = `
+      <div class="crumb"><a href="#/">← 回首頁</a></div>
+      <h1>${esc(g.full)}</h1>
+      <div class="mixed"><a class="btn big primary" href="#/play/${gid}/all/mix">🎲 綜合測驗（隨機 ${ROUND} 題）</a></div>
+      <div class="units">${cards}</div>`;
+  }
+
+  function viewMsg(msg) { app.innerHTML = `<div class="crumb"><a href="#/">← 回首頁</a></div><p class="msg">${esc(msg)}</p>`; }
+
+  /* ---------------- 練習 ---------------- */
+  function pickQuestions(bank, unitId, mode) {
+    const L = Store.latestByQ();
+    let pool = [];
+    bank.units.forEach(u => { if (unitId === 'all' || u.id === unitId) u.questions.forEach(q => pool.push({ q, u })); });
+    if (mode === 'wrong') return shuffle(pool.filter(x => L[x.q.id] && !L[x.q.id].last.correct)).slice(0, ROUND);
+    if (mode === 'mix') return shuffle(pool).slice(0, ROUND);
+    const fresh = shuffle(pool.filter(x => !L[x.q.id]));
+    const wrong = shuffle(pool.filter(x => L[x.q.id] && !L[x.q.id].last.correct));
+    const old = pool.filter(x => L[x.q.id] && L[x.q.id].last.correct).sort((a, b) => L[a.q.id].last.ts - L[b.q.id].last.ts);
+    return fresh.concat(wrong, old).slice(0, ROUND);
+  }
+
+  let session = null;
+  async function viewPlay(gid, unitId, mode) {
+    const g = GRADES.find(x => x.id === gid);
+    let bank;
+    try { bank = await loadBank(g); } catch (e) { return viewMsg(e.message); }
+    const list = pickQuestions(bank, unitId, mode);
+    if (!list.length) return viewMsg('沒有需要重練的題目，太棒了！');
+    const u = bank.units.find(x => x.id === unitId);
+    session = { gid, unitId, mode, list, i: 0, results: [], title: u ? u.title : '綜合測驗' };
+    window.scrollTo(0, 0);
+    showQuestion();
+  }
+
+  // 單題預覽：#/q/1a/題號（家長檢查題目用）
+  async function viewOne(gid, qid) {
+    const g = GRADES.find(x => x.id === gid);
+    let bank;
+    try { bank = await loadBank(g); } catch (e) { return viewMsg(e.message); }
+    for (const u of bank.units) for (const q of u.questions) if (q.id === qid) {
+      session = { gid, unitId: u.id, mode: 'new', list: [{ q, u }], i: 0, results: [], title: u.title };
+      return showQuestion();
+    }
+    viewMsg('找不到這一題');
+  }
+
+  function showQuestion() {
+    const s = session, item = s.list[s.i], u = item.u;
+    // 有多組數字的題目：每次隨機挑一組
+    if (item.q.variants && !item.vq) { const k = Math.floor(Math.random() * item.q.variants.length); item.vq = { ...item.q, ...item.q.variants[k], vi: k }; }
+    const q = item.vq || item.q;
+    if (s.ctrl && s.ctrl.destroy) s.ctrl.destroy();
+    app.innerHTML = `
+      <div class="crumb"><a href="#/g/${s.gid}">← ${esc(s.title)}</a>
+        <span class="dots">${s.list.map((_, k) => `<i class="${k < s.i ? (s.results[k] ? 'ok' : 'no') : k === s.i ? 'cur' : ''}"></i>`).join('')}</span></div>
+      <div class="card" id="card">
+        <div class="qhead"><span class="qtype">${TYPE_NAME[q.type] || ''}</span><span class="qno">第 ${s.i + 1} / ${s.list.length} 題</span>
+          <button class="btn ghost speak" id="speak" title="唸題目">🔊</button></div>
+        <div class="qbody" id="qbody"></div>
+        <div class="feedback hidden" id="fb"></div>
+        <div class="qfoot"><button class="btn primary big" id="check" disabled>對答案</button></div>
+      </div>`;
+    $('#speak').onclick = () => R.speak(q.q);
+    const ctrl = s.ctrl = TYPES[q.type](q, $('#qbody'), () => { $('#check').disabled = !ctrl.ready(); });
+    $('#check').onclick = () => grade(q, u, ctrl);
+  }
+
+  async function grade(q, u, ctrl) {
+    const s = session;
+    const r = ctrl.grade();
+    ctrl.lock && ctrl.lock();
+    const fb = $('#fb');
+    fb.classList.remove('hidden');
+    fb.className = 'feedback ' + (r.correct ? 'ok' : 'no');
+    fb.innerHTML = r.correct
+      ? `<div class="big-mark">⭕</div><div>答對了！${r.note ? '<br><small>' + esc(r.note) + '</small>' : ''}</div>`
+      : `<div class="big-mark">✖️</div><div>再想想看喔！<br>正確答案：<span class="ans">${r.answerHtml}</span></div>`;
+    R.beep(r.correct);
+    s.results[s.i] = r.correct;
+    const btn = $('#check');
+    btn.textContent = s.i + 1 < s.list.length ? '下一題 →' : '看成績 🎉';
+    btn.disabled = false;
+    btn.onclick = () => { s.i++; s.i < s.list.length ? showQuestion() : showSummary(); };
+    fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    Store.addAttempt({
+      aid: uid(), qid: q.id, grade: s.gid, unit: u.id, type: q.type, ts: Date.now(), device: deviceName(),
+      correct: r.correct, given: r.given, ...(r.extra || {}),
+      ...(q.vi !== undefined ? { vi: q.vi, qtext: q.q, ...(q.type === 'choice' ? { opts: q.opts } : {}) } : {}),
+    });
+  }
+
+  function showSummary() {
+    const s = session, n = s.results.filter(Boolean).length, t = s.list.length;
+    const stars = n === t ? 3 : n >= t * 0.7 ? 2 : n >= t * 0.4 ? 1 : 0;
+    const wrongs = s.list.filter((_, k) => !s.results[k]);
+    const L = Store.latestByQ();
+    let left = 0;
+    banks[s.gid].units.forEach(u => { if (s.unitId === 'all' || u.id === s.unitId) u.questions.forEach(q => { if (!L[q.id]) left++; }); });
+    app.innerHTML = `
+      <div class="card summary">
+        <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+        <h1>答對 ${n} / ${t} 題</h1>
+        <p>${stars === 3 ? '全部答對，好厲害！' : stars >= 2 ? '很棒喔！再加油一點點！' : '沒關係，多練習就會越來越好！'}</p>
+        <p class="hint">${left ? `這個範圍還有 ${left} 題沒寫過，「再練一回」會先出這些題。` : '這個範圍的題目都寫過了，再練會先出答錯的，再出比較久沒寫的。'}</p>
+        ${wrongs.length ? `<div class="wrong-list"><b>要再練習的題目：</b>${wrongs.map(x => `<div class="wq">${rich((x.vq || x.q).q)}</div>`).join('')}</div>` : ''}
+        <div class="row">
+          <button class="btn primary big" id="again">再練一回</button>
+          <a class="btn big" href="#/g/${s.gid}">回單元列表</a>
+        </div>
+      </div>`;
+    $('#again').onclick = () => viewPlay(s.gid, s.unitId, s.mode === 'wrong' ? 'new' : s.mode);
+    R.beep(stars >= 2);
+  }
+
+  /* ---------------- 題型 ---------------- */
+  function tf(q, el, changed) {
+    let v = null;
+    el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
+      <div class="opts tf"><button class="opt" data-v="1">⭕ 對</button><button class="opt" data-v="0">❌ 錯</button></div>`;
+    $$('.opt', el).forEach(b => b.onclick = () => { v = b.dataset.v === '1'; $$('.opt', el).forEach(x => x.classList.toggle('sel', x === b)); changed(); });
+    return {
+      ready: () => v !== null,
+      grade: () => ({ correct: v === q.a, given: v ? '⭕' : '❌', answerHtml: q.a ? '⭕ 對' : '❌ 錯' }),
+      lock: () => $$('.opt', el).forEach(b => b.disabled = true),
+    };
+  }
+  function choice(q, el, changed) {
+    let v = null;
+    el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
+      <div class="opts ${q.col ? 'col' : ''} ${q.big ? 'bigtext' : ''}">${q.opts.map((o, i) => `<button class="opt ${/^[^\x00-\x7F\u4e00-\u9fff]{1,3}$/.test(o) ? 'emoji' : ''}" data-i="${i}"><span class="olabel">${'ABCD'[i]}</span>${rich(o)}</button>`).join('')}</div>`;
+    $$('.opt', el).forEach(b => b.onclick = () => { v = +b.dataset.i; $$('.opt', el).forEach(x => x.classList.toggle('sel', x === b)); changed(); });
+    return {
+      ready: () => v !== null,
+      grade: () => ({ correct: v === q.a, given: v, answerHtml: rich(q.opts[q.a]) }),
+      lock: () => $$('.opt', el).forEach((b, i) => { b.disabled = true; if (i === q.a) b.classList.add('right'); }),
+    };
+  }
+  function fill(q, el, changed) {
+    const vals = q.a.map(() => '');
+    const learn = [];
+    el.innerHTML = `<div class="qtext ${q.big ? 'bigtext' : ''}">${rich(q.q, i => `<button class="blank" data-b="${i}">?</button>`)}</div>
+      <p class="hint">點一下 <span class="blank demo">?</span> 寫答案</p>`;
+    let locked = false;
+    $$('.blank[data-b]', el).forEach(b => b.onclick = () => {
+      if (locked) return;
+      const i = +b.dataset.b;
+      openPad({ title: '寫下答案', initial: vals[i] }, (val) => {
+        vals[i] = val; b.textContent = val || '?'; b.classList.toggle('filled', !!val); changed();
+      });
+    });
+    return {
+      ready: () => vals.every(v => v !== ''),
+      grade: () => ({ correct: vals.every((v, i) => +v === q.a[i]), given: vals.join('、'), answerHtml: q.a.join('、') }),
+      lock: () => { locked = true; $$('.blank[data-b]', el).forEach((b, i) => b.classList.add(+vals[i] === q.a[i] ? 'right' : 'wrong')); },
+    };
+  }
+  function match(q, el, changed) {
+    const order = shuffle(q.right.map((_, i) => i));
+    const links = q.left.map(() => null); // left i -> right original index
+    let sel = null, locked = false;
+    el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
+      <p class="hint">先點左邊，再點右邊，就會連起來。點一下連好的可以取消。</p>
+      <div class="match" id="match"><svg class="lines"></svg>
+        <div class="mcol">${q.left.map((t, i) => `<button class="mitem" data-s="L" data-i="${i}">${rich(t)}<i class="dot r"></i></button>`).join('')}</div>
+        <div class="mcol">${order.map(i => `<button class="mitem" data-s="R" data-i="${i}"><i class="dot l"></i>${rich(q.right[i])}</button>`).join('')}</div>
+      </div>`;
+    const box = $('#match', el), svg = $('svg', box);
+    const item = (s, i) => $(`.mitem[data-s="${s}"][data-i="${i}"]`, box);
+    function draw(result) {
+      const br = box.getBoundingClientRect();
+      svg.setAttribute('width', br.width); svg.setAttribute('height', br.height);
+      let h = '';
+      const line = (l, r, cls) => {
+        const a = item('L', l).getBoundingClientRect(), b = item('R', r).getBoundingClientRect();
+        h += `<line class="${cls}" x1="${a.right - br.left}" y1="${a.top + a.height / 2 - br.top}" x2="${b.left - br.left}" y2="${b.top + b.height / 2 - br.top}"/>`;
+      };
+      links.forEach((r, l) => { if (r !== null) line(l, r, result ? (r === q.a[l] ? 'ok' : 'no') : ''); });
+      if (result) links.forEach((r, l) => { if (r !== q.a[l]) line(l, q.a[l], 'fix'); });
+      svg.innerHTML = h;
+      $$('.mitem', box).forEach(b => {
+        const s = b.dataset.s, i = +b.dataset.i;
+        b.classList.toggle('sel', !!sel && sel.s === s && sel.i === i);
+        b.classList.toggle('linked', s === 'L' ? links[i] !== null : links.includes(i));
+      });
+    }
+    $$('.mitem', box).forEach(b => b.onclick = () => {
+      if (locked) return;
+      const s = b.dataset.s, i = +b.dataset.i;
+      // 點已經連好的：取消
+      if (!sel && (s === 'L' ? links[i] !== null : links.includes(i))) {
+        if (s === 'L') links[i] = null; else links[links.indexOf(i)] = null;
+        draw(); changed(); return;
+      }
+      if (!sel || sel.s === s) { sel = (sel && sel.s === s && sel.i === i) ? null : { s, i }; draw(); return; }
+      const l = s === 'L' ? i : sel.i, r = s === 'R' ? i : sel.i;
+      const old = links.indexOf(r); if (old >= 0) links[old] = null;
+      links[l] = r; sel = null; draw(); changed();
+    });
+    const onR = () => draw(locked);
+    window.addEventListener('resize', onR);
+    requestAnimationFrame(() => draw());
+    return {
+      ready: () => links.every(x => x !== null),
+      grade: () => ({ correct: links.every((r, l) => r === q.a[l]), given: links.join(','), answerHtml: '看上面的綠色虛線' }),
+      lock: () => { locked = true; draw(true); },
+      destroy: () => window.removeEventListener('resize', onR),
+    };
+  }
+  function order(q, el, changed) {
+    let seq = [], locked = false;
+    el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
+      <div class="opts order">${q.items.map((t, i) => `<button class="opt" data-i="${i}"><span class="badge"></span>${rich(t)}</button>`).join('')}</div>
+      <p class="hint">點錯了？再點一次就可以取消。</p>`;
+    const paint = () => $$('.opt', el).forEach(b => { const k = seq.indexOf(+b.dataset.i); b.classList.toggle('sel', k >= 0); $('.badge', b).textContent = k >= 0 ? k + 1 : ''; });
+    $$('.opt', el).forEach(b => b.onclick = () => {
+      if (locked) return;
+      const i = +b.dataset.i, k = seq.indexOf(i);
+      if (k >= 0) seq = seq.slice(0, k); else seq.push(i);
+      paint(); changed();
+    });
+    return {
+      ready: () => seq.length === q.items.length,
+      grade: () => ({ correct: seq.every((v, k) => v === q.a[k]), given: seq.map(i => q.items[i]).join(' → '), answerHtml: q.a.map(i => esc(q.items[i])).join(' → ') }),
+      lock: () => { locked = true; $$('.opt', el).forEach(b => b.disabled = true); },
+    };
+  }
+  function write(q, el, changed) {
+    let ans = '', seen = '', locked = false;
+    el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
+      <div class="wlabel">算式：<span class="seen">電腦看到：<b id="fseen">（還沒寫）</b></span></div>
+      <canvas class="hand formula" id="fcv"></canvas>
+      <div class="pad-tools small"><button class="btn" id="fundo">↩️ 擦一筆</button><button class="btn" id="fclr">🧽 全部擦</button></div>
+      <div class="wans">答：<button class="blank" id="ablank">?</button> ${esc(q.unit || '')}</div>`;
+    const hc = new R.HandCanvas($('#fcv', el), {
+      onChange: () => {
+        seen = hc.isEmpty() ? '' : HandRec.recognize(hc.strokes, '0123456789+-=').text;
+        $('#fseen', el).textContent = seen || '（還沒寫）';
+        changed();
+      },
+    });
+    $('#fundo', el).onclick = () => !locked && hc.undo();
+    $('#fclr', el).onclick = () => !locked && hc.clear();
+    const blank = $('#ablank', el);
+    blank.onclick = () => { if (!locked) openPad({ title: '答案是多少？', initial: ans }, v => { ans = v; blank.textContent = v || '?'; blank.classList.toggle('filled', !!v); changed(); }); };
+    function checkFormula() {
+      const m = seen.match(/^(\d+)([+-])(\d+)=(\d+)$/);
+      if (!m) return null;
+      const a = +m[1], b = +m[3], r = +m[4];
+      const v = m[2] === '+' ? a + b : a - b;
+      return (!q.op || q.op === m[2]) && v === q.a && r === q.a;
+    }
+    return {
+      ready: () => ans !== '' && !hc.isEmpty(),
+      grade: () => {
+        const ansOk = +ans === q.a, f = checkFormula();
+        const pending = f !== true;
+        return {
+          correct: ansOk, given: ans,
+          note: f === true ? '算式也寫對了！' : '算式請爸爸媽媽看一下喔。',
+          answerHtml: `${q.a} ${esc(q.unit || '')}`,
+          extra: { formula: seen, fok: f, pending, img: hc.toPNG() },
+        };
+      },
+      lock: () => { locked = true; blank.classList.add(+ans === q.a ? 'right' : 'wrong'); },
+      destroy: () => hc.destroy(),
+    };
+  }
+  const TYPES = { tf, choice, fill, match, order, write };
+
+  /* ---------------- 手寫/按鍵輸入板 ---------------- */
+  const pad = $('#pad');
+  let padHC = null, padCb = null, padSeen = '', keysBuf = '', padMode = 'hand', padUsedHand = null;
+  function setPadMode(m) {
+    padMode = m;
+    $('#padHand').classList.toggle('hidden', m !== 'hand');
+    $('#padKeys').classList.toggle('hidden', m !== 'keys');
+    if (m === 'hand' && padHC) requestAnimationFrame(() => padHC.resize());
+  }
+  function openPad(opts, cb) {
+    padCb = cb;
+    $('#padTitle').textContent = opts.title || '寫下答案';
+    pad.classList.remove('hidden');
+    if (!padHC) padHC = new R.HandCanvas($('#padCanvas'), { lineWidth: 7, onChange: padRecognize });
+    padHC.clear(); padUsedHand = null;
+    keysBuf = opts.initial || ''; $('#keysShow').innerHTML = keysBuf || '&nbsp;';
+    setPadMode(touchFirst ? 'hand' : 'keys');
+  }
+  function padRecognize() {
+    if (!padHC || padHC.isEmpty()) { padSeen = ''; $('#padSeen').textContent = '？'; return; }
+    const r = HandRec.recognize(padHC.strokes, '0123456789');
+    padSeen = r.text;
+    padUsedHand = r.groups.length === 1 ? r.groups[0].strokes : null;
+    $('#padSeen').textContent = padSeen || '？';
+  }
+  function closePad(val) {
+    pad.classList.add('hidden');
+    const cb = padCb; padCb = null;
+    if (cb && val !== undefined) cb(val);
+  }
+  $('#padClose').onclick = () => closePad();
+  $('#padUndo').onclick = () => padHC.undo();
+  $('#padClear').onclick = () => padHC.clear();
+  $('#padToKeys').onclick = () => { keysBuf = ''; $('#keysShow').innerHTML = '&nbsp;'; setPadMode('keys'); };
+  $('#padOk').onclick = () => {
+    if (!padSeen) return toast('還沒寫喔！');
+    closePad(padSeen.replace(/^0+(?=\d)/, ''));
+  };
+  function keyIn(k) {
+    if (k === 'del') keysBuf = keysBuf.slice(0, -1);
+    else if (k === 'hand') return setPadMode('hand');
+    else if (/^\d$/.test(k) && keysBuf.length < 3) keysBuf += k;
+    $('#keysShow').innerHTML = keysBuf || '&nbsp;';
+  }
+  $$('#padKeys .keys button').forEach(b => b.onclick = () => keyIn(b.dataset.k || b.textContent));
+  $('#keysOk').onclick = () => {
+    if (!keysBuf) return toast('還沒按數字喔！');
+    // 手寫被認錯、改用按鍵時，把這個字當成新的筆跡樣本，下次就會比較準
+    if (padUsedHand && keysBuf.length === 1 && padSeen !== keysBuf) learnSample(keysBuf, padUsedHand);
+    closePad(keysBuf.replace(/^0+(?=\d)/, ''));
+  };
+  document.addEventListener('keydown', e => {
+    if (pad.classList.contains('hidden')) return;
+    if (/^\d$/.test(e.key)) { if (padMode !== 'keys') { keysBuf = ''; setPadMode('keys'); } keyIn(e.key); }
+    else if (e.key === 'Backspace') keyIn('del');
+    else if (e.key === 'Enter') (padMode === 'keys' ? $('#keysOk') : $('#padOk')).click();
+    else if (e.key === 'Escape') closePad();
+  });
+  function compact(strokes) { return strokes.map(s => s.filter((_, i) => i % 2 === 0 || i === s.length - 1).map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }))); }
+  function learnSample(ch, strokes) {
+    const t = JSON.parse(JSON.stringify(Store.data.templates || {}));
+    t[ch] = (t[ch] || []).concat([compact(strokes)]).slice(-8);
+    Store.saveTemplates(t);
+  }
+
+  /* ---------------- 教電腦認字 ---------------- */
+  function viewTrain() {
+    const chars = '0123456789+-='.split('');
+    let cur = 0;
+    app.innerHTML = `
+      <div class="crumb"><a href="#/">← 回首頁</a></div>
+      <h1>✏️ 教電腦認識我的字</h1>
+      <p class="hint">每個字寫 3 次，電腦就會更認得${esc(SITE.kid === '孩子' ? '你' : SITE.kid)}的字。寫好一個按「記住」。</p>
+      <div class="train-chars" id="tchars"></div>
+      <div class="card train">
+        <div class="tbig">請寫：<b id="tch"></b></div>
+        <canvas class="hand big" id="tcv"></canvas>
+        <div class="pad-tools"><button class="btn" id="tclr">🧽 擦掉</button><button class="btn primary" id="tsave">💾 記住</button></div>
+      </div>
+      <div class="card">
+        <b>試試看：</b>隨便寫幾個數字或算式，看電腦認不認得
+        <canvas class="hand formula" id="tcv2"></canvas>
+        <div class="pad-tools small"><span class="seen">電腦看到：<b id="tseen">？</b></span><button class="btn" id="tclr2">🧽 擦掉</button></div>
+      </div>
+      <p><button class="btn danger" id="treset">清除所有筆跡樣本</button></p>`;
+    const hc = new R.HandCanvas($('#tcv'), { lineWidth: 7 });
+    const hc2 = new R.HandCanvas($('#tcv2'), { onChange: () => { $('#tseen').textContent = hc2.isEmpty() ? '？' : (HandRec.recognize(hc2.strokes, '0123456789+-=').text || '？'); } });
+    function paint() {
+      const t = Store.data.templates || {};
+      $('#tchars').innerHTML = chars.map((c, i) => `<button class="tc ${i === cur ? 'cur' : ''} ${(t[c] || []).length >= 3 ? 'done' : ''}" data-i="${i}">${c}<small>${(t[c] || []).length}</small></button>`).join('');
+      $$('#tchars .tc').forEach(b => b.onclick = () => { cur = +b.dataset.i; hc.clear(); paint(); });
+      $('#tch').textContent = chars[cur];
+    }
+    $('#tclr').onclick = () => hc.clear();
+    $('#tclr2').onclick = () => hc2.clear();
+    $('#tsave').onclick = () => {
+      if (hc.isEmpty()) return toast('還沒寫喔！');
+      learnSample(chars[cur], hc.strokes);
+      hc.clear();
+      const n = (Store.data.templates[chars[cur]] || []).length;
+      toast(`記住了！「${chars[cur]}」已經有 ${n} 個樣本`);
+      if (n >= 3 && cur < chars.length - 1) cur++;
+      paint();
+    };
+    $('#treset').onclick = () => {
+      const b = $('#treset');
+      if (b.dataset.sure) { Store.saveTemplates({}); paint(); toast('已清除'); delete b.dataset.sure; b.textContent = '清除所有筆跡樣本'; }
+      else { b.dataset.sure = 1; b.textContent = '確定要清除嗎？再按一次'; }
+    };
+    paint();
+  }
+
+  /* ---------------- 家長區 ---------------- */
+  let parentFilter = 'all';
+  let parentOK = false; // 只在這次停留家長區時有效，離開就要重新答題
+  async function viewParent() {
+    if (!parentOK) {
+      const a = 6 + Math.floor(Math.random() * 4), b = 6 + Math.floor(Math.random() * 4);
+      app.innerHTML = `<div class="crumb"><a href="#/">← 回首頁</a></div>
+        <div class="card gate"><h2>家長區</h2>
+        <p>這裡可以看${esc(SITE.kid)}各單元的正確率、每次作答紀錄和手寫算式，也可以改判對錯。為了不讓小朋友誤闖，請先回答：</p>
+        <p class="gq">${a} × ${b} = <span id="gate" class="gshow">&nbsp;</span></p>
+        <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button>${n}</button>`).join('')}<button data-k="del">⌫</button><button>0</button><button data-k="ok">✔</button></div></div>`;
+      let buf = '';
+      const show = () => { $('#gate').innerHTML = buf || '&nbsp;'; };
+      const go = () => { if (+buf === a * b) { document.removeEventListener('keydown', kd); parentOK = true; viewParent(); } else { toast('答案不對喔'); buf = ''; show(); } };
+      const press = k => { if (k === 'ok') return go(); if (k === 'del') buf = buf.slice(0, -1); else if (buf.length < 3) buf += k; show(); };
+      $$('.gate .keys button').forEach(btn => btn.onclick = () => press(btn.dataset.k || btn.textContent));
+      const kd = e => { if (!$('#gate')) return document.removeEventListener('keydown', kd); if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del'); else if (e.key === 'Enter') press('ok'); };
+      document.addEventListener('keydown', kd);
+      return;
+    }
+    const allQ = {};
+    for (const g of GRADES.filter(g => g.ready)) {
+      try { const bk = await loadBank(g); bk.units.forEach(u => u.questions.forEach(q => allQ[q.id] = { q, u, g })); } catch (e) { }
+    }
+    const atts = Store.data.attempts.slice().sort((x, y) => y.ts - x.ts);
+    const pendingN = atts.filter(a => a.pending).length;
+    // 各單元統計
+    const stat = {};
+    atts.forEach(a => { const k = a.grade + '/' + a.unit; stat[k] = stat[k] || { n: 0, ok: 0 }; stat[k].n++; if (a.correct) stat[k].ok++; });
+    let table = '';
+    for (const g of GRADES.filter(g => g.ready)) {
+      const bk = banks[g.id]; if (!bk) continue;
+      table += bk.units.map(u => { const s = stat[g.id + '/' + u.id] || { n: 0, ok: 0 }; return `<tr><td>${g.name}</td><td>${esc(u.title)}</td><td>${s.n}</td><td>${s.n ? Math.round(s.ok / s.n * 100) + '%' : '-'}</td><td>${s.n ? `<button class="btn mini del" data-unit="${g.id}/${u.id}">清除</button>` : ''}</td></tr>`; }).join('');
+    }
+    const shown = atts.filter(a => parentFilter === 'all' || (parentFilter === 'wrong' && !a.correct) || (parentFilter === 'pending' && a.pending)).slice(0, 150);
+    const fmt = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    app.innerHTML = `
+      <div class="crumb"><a href="#/">← 回首頁</a></div>
+      <h1>👨‍👩‍👧 家長區</h1>
+      <div class="card">
+        ${Store.localOnly ? `<p>紀錄位置：📱 這台裝置的瀏覽器（換裝置、換瀏覽器或清除瀏覽資料就會不見）</p>` : `<p>紀錄位置：${Store.online ? '🟢 NAS（所有裝置共用）' : '🟠 ' + esc(Store.reason)}　${Store.pendingCount() ? `這台還有 ${Store.pendingCount()} 筆待上傳` : ''}
+        <button class="btn" id="resync">🔄 重新同步</button></p>`}
+        <p>共作答 ${atts.length} 次。手寫算式需要家長確認的有 <b>${pendingN}</b> 題。</p>
+        <table class="stat"><tr><th>冊</th><th>單元</th><th>作答次數</th><th>正確率</th><th></th></tr>${table}</table>
+        <p><button class="btn danger del" data-all="1">🗑 清除全部作答紀錄</button></p>
+      </div>
+      <div class="filters">
+        <button class="btn ${parentFilter === 'all' ? 'primary' : ''}" data-f="all">全部</button>
+        <button class="btn ${parentFilter === 'wrong' ? 'primary' : ''}" data-f="wrong">答錯的</button>
+        <button class="btn ${parentFilter === 'pending' ? 'primary' : ''}" data-f="pending">算式待確認（${pendingN}）</button>
+      </div>
+      <div class="records">${shown.map(a => {
+        const info = allQ[a.qid];
+        const qtext = a.qtext ? rich(a.qtext) : info ? rich(info.q.q) : esc(a.qid);
+        let given = esc(a.given);
+        const opts = a.opts || (info && info.q.opts);
+        if (info && info.q.type === 'choice' && opts && a.given !== undefined && opts[a.given] !== undefined) given = rich(opts[a.given]);
+        return `<div class="rec ${a.correct ? 'ok' : 'no'}">
+          <div class="rmeta">${fmt(a.ts)}・${esc(a.device || '')}・${info ? esc(info.u.title) : ''}・${TYPE_NAME[a.type] || ''}</div>
+          <div class="rq">${qtext}</div>
+          <div class="rg">${esc(SITE.kid)}的答案：<b>${given}</b> ${a.correct ? '⭕' : '❌'}
+            ${a.type === 'write' ? `<br>電腦讀到的算式：<b>${esc(a.formula || '（讀不出來）')}</b> ${a.fok === true ? '✔' : '⚠️'}` : ''}
+            ${a.pending ? '<span class="tag warn">待確認</span>' : ''}${a.reviewed ? '<span class="tag">家長已改判</span>' : ''}</div>
+          ${a.img && !a.img.startsWith('data:') ? `<img class="rimg" src="${esc(a.img)}" loading="lazy" alt="手寫算式">` : a.img ? `<img class="rimg" src="${a.img}" alt="手寫算式">` : ''}
+          ${a.type === 'write' || a.type === 'fill' ? `<div class="rbtns"><button class="btn" data-aid="${esc(a.aid)}" data-c="1">判為對 ⭕</button><button class="btn" data-aid="${esc(a.aid)}" data-c="0">判為錯 ❌</button></div>` : ''}
+          <div class="rbtns"><button class="btn mini del" data-one="${esc(a.aid)}">🗑 刪除這筆</button></div>
+        </div>`;
+      }).join('') || '<p class="msg">還沒有紀錄</p>'}</div>`;
+    if ($('#resync')) $('#resync').onclick = async () => { await Store.sync(); viewParent(); };
+    $$('.filters .btn').forEach(b => b.onclick = () => { parentFilter = b.dataset.f; viewParent(); });
+    $$('.rbtns .btn[data-aid]').forEach(b => b.onclick = async () => { await Store.review(b.dataset.aid, b.dataset.c === '1'); viewParent(); });
+    // 刪除：按第一次變成「確定刪除？」，3 秒內再按一次才真的刪
+    $$('.del').forEach(b => b.onclick = async () => {
+      if (!b.dataset.sure) {
+        b.dataset.sure = 1; b.dataset.label = b.textContent; b.textContent = '確定刪除？再按一次'; b.classList.add('confirm');
+        setTimeout(() => { if (b.isConnected && b.dataset.sure) { delete b.dataset.sure; b.textContent = b.dataset.label; b.classList.remove('confirm'); } }, 3000);
+        return;
+      }
+      let aids;
+      if (b.dataset.all) aids = Store.data.attempts.map(a => a.aid);
+      else if (b.dataset.unit) { const [g, u] = b.dataset.unit.split('/'); aids = Store.data.attempts.filter(a => a.grade === g && a.unit === u).map(a => a.aid); }
+      else aids = [b.dataset.one];
+      const ok = await Store.remove(aids);
+      toast(ok ? `已刪除 ${aids.length} 筆` : '這台裝置已刪除，但沒連上 NAS，NAS 上的紀錄還在');
+      viewParent();
+    });
+  }
+
+  /* ---------------- 路由 ---------------- */
+  function route() {
+    if (session && session.ctrl && session.ctrl.destroy) { session.ctrl.destroy(); session.ctrl = null; }
+    if (!pad.classList.contains('hidden')) closePad();
+    const h = location.hash.replace(/^#\/?/, '').split('/');
+    if (h[0] !== 'parent') parentOK = false;
+    window.scrollTo(0, 0);
+    if (h[0] === 'g') return viewGrade(h[1]);
+    if (h[0] === 'play') return viewPlay(h[1], h[2], h[3] || 'new');
+    if (h[0] === 'q') return viewOne(h[1], h[2]);
+    if (h[0] === 'train') return viewTrain();
+    if (h[0] === 'parent') return viewParent();
+    viewHome();
+  }
+  window.addEventListener('hashchange', route);
+
+  (async function start() {
+    renderNet();
+    app.innerHTML = '<p class="loading">連線中…</p>';
+    await Store.init();
+    renderNet();
+    route();
+  })();
+})();

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="一年一班數學">
+<meta name="theme-color" content="#ffb84d">
+<title>山佳一年一班數學練習</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧮%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <a href="#/" class="brand">🧮 <span id="brandName">一年一班數學</span></a>
+  <span id="net" class="net"></span>
+</header>
+<main id="app"></main>
+
+<div id="pad" class="pad hidden" role="dialog" aria-modal="true">
+  <div class="pad-box">
+    <div class="pad-head">
+      <span id="padTitle">寫下答案</span>
+      <button class="btn ghost" id="padClose">✕</button>
+    </div>
+    <div id="padHand">
+      <canvas id="padCanvas" class="hand big"></canvas>
+      <div class="pad-seen">電腦看到：<b id="padSeen">？</b></div>
+      <div class="pad-tools">
+        <button class="btn" id="padUndo">↩️ 擦一筆</button>
+        <button class="btn" id="padClear">🧽 全部擦</button>
+        <button class="btn" id="padToKeys">🔢 用按的</button>
+        <button class="btn primary" id="padOk">✔ 好了</button>
+      </div>
+    </div>
+    <div id="padKeys" class="hidden">
+      <div class="keys-show" id="keysShow">&nbsp;</div>
+      <div class="keys">
+        <button>1</button><button>2</button><button>3</button>
+        <button>4</button><button>5</button><button>6</button>
+        <button>7</button><button>8</button><button>9</button>
+        <button data-k="hand">✏️</button><button>0</button><button data-k="del">⌫</button>
+      </div>
+      <button class="btn primary wide" id="keysOk">✔ 好了</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="js/site.js"></script>
+<script src="js/site-local.js" onerror="void 0"></script>
+<script>
+  document.title = SITE.title;
+  document.querySelector('meta[name="apple-mobile-web-app-title"]').content = SITE.brand;
+  document.getElementById('brandName').textContent = SITE.brand;
+</script>
+<script src="data/grades.js"></script>
+<script src="js/recognizer.js"></script>
+<script src="js/store.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

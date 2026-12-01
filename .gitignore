@@ -1,0 +1,6 @@
+# 作答紀錄與手寫圖片只存在 NAS / 各自裝置，絕不上傳
+records/*
+!records/README.txt
+# 家用版專屬設定與說明（含孩子名字），只放 NAS
+js/site-local.js
+設定說明.md
