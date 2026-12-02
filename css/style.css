@@ -259,3 +259,5 @@ body.hp-lock { overflow: hidden; }
 .hp-tchars span.done { border-color: var(--ok); }
 .hp-tchars span.cur { border-color: var(--blue); background: #e8f0fe; }
 .hp-tchars small { position: absolute; right: 2px; bottom: -3px; font-size: 10px; color: var(--muted); }
+.brandwrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ver { flex: none; font-size: 12px; font-weight: 700; color: #fff; background: #5b6bd6; border-radius: 99px; padding: 1px 8px; }
