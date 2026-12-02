@@ -38,7 +38,7 @@
   /* 注音設定（存在這台裝置）：auto＝一、二年級有注音；on＝都有；off＝都沒有 */
   const ZY_KEY = 'qm_zhuyin';
   const zyMode = () => { try { return localStorage.getItem(ZY_KEY) || 'auto'; } catch (e) { return 'auto'; } };
-  const Z = t => R.zy.on ? R.zyText(t) : esc(t);   // 給孩子看的提示文字：開注音時也加注音
+  const Z = t => R.zy.on ? '<span class="zw">' + R.zyText(t) + '</span>' : esc(t);   // 給孩子看的提示文字：開注音時也加注音
   const zyFor = gid => { const m = zyMode(); return m === 'on' || (m === 'auto' && /^[12][ab]$/.test(gid || '')); };
 
   function renderNet() {
@@ -54,17 +54,18 @@
 
   /* ---------------- 首頁 ---------------- */
   function viewHome() {
+    R.zy.on = zyMode() !== 'off';
     app.innerHTML = `
-      <section class="hero"><h1>${zyMode() === 'off' ? esc(SITE.hello) : R.zyText(SITE.hello)}</h1></section>
+      <section class="hero"><h1>${Z(SITE.hello)}</h1></section>
       <div class="grades">${GRADES.map(g => `
         <a class="grade ${g.ready ? '' : 'soon'}" ${g.ready ? `href="#/g/${g.id}"` : ''}>
           <span class="gname">${g.name}</span><span class="gfull">${g.full}</span>
           ${g.ready ? '' : '<span class="tag">準備中</span>'}
         </a>`).join('')}</div>
       <div class="foot-links">
-        <a href="#/train" class="btn">✏️ 教電腦認識我的字</a>
-        <a href="#/parent" class="btn">👨‍👩‍👧 家長區</a>
-        <button class="btn" id="homeHelp">📖 使用說明</button>
+        <a href="#/train" class="btn">${Z('✏️ 教電腦認識我的字')}</a>
+        <a href="#/parent" class="btn">${Z('👨‍👩‍👧 家長區')}</a>
+        <button class="btn" id="homeHelp">${Z('📖 使用說明')}</button>
       </div>`;
     $('#homeHelp').onclick = () => Help.open('start');
   }
@@ -73,6 +74,7 @@
   async function viewGrade(gid) {
     const g = GRADES.find(x => x.id === gid);
     if (!g || !g.ready) return viewMsg('這一冊還在準備中喔！');
+    R.zy.on = zyFor(gid);
     app.innerHTML = '<p class="loading">載入中…</p>';
     let bank;
     try { bank = await loadBank(g); } catch (e) { return viewMsg(e.message); }
@@ -84,18 +86,18 @@
       const pct = Math.round(done / total * 100);
       return `<div class="unit">
         <div class="unum">${i + 1}</div>
-        <div class="uinfo"><b>${esc(u.title)}</b><small>${esc(u.desc || '')}</small>
+        <div class="uinfo"><b>${Z(u.title)}</b><small>${Z(u.desc || '')}</small>
           <div class="progress"><i style="width:${pct}%"></i></div>
-          <small>做過 ${done}/${total} 題・目前答對 ${right} 題${wrong ? `・<span class="bad">待加強 ${wrong} 題</span>` : ''}</small></div>
+          <small>${Z(`做過 ${done}/${total} 題・目前答對 ${right} 題`)}${wrong ? `・<span class="bad">${Z(`待加強 ${wrong} 題`)}</span>` : ''}</small></div>
         <div class="ubtns">
-          <a class="btn primary" href="#/play/${gid}/${u.id}/new">${done < total ? '開始練習' : '再練一次'}</a>
-          ${wrong ? `<a class="btn" href="#/play/${gid}/${u.id}/wrong">錯題重練</a>` : ''}
+          <a class="btn primary" href="#/play/${gid}/${u.id}/new">${Z(done < total ? '開始練習' : '再練一次')}</a>
+          ${wrong ? `<a class="btn" href="#/play/${gid}/${u.id}/wrong">${Z('錯題重練')}</a>` : ''}
         </div></div>`;
     }).join('');
     app.innerHTML = `
-      <div class="crumb"><a href="#/">← 回首頁</a></div>
-      <h1>${esc(g.full)}</h1>
-      <div class="mixed"><a class="btn big primary" href="#/play/${gid}/all/mix">🎲 綜合測驗（隨機 ${ROUND} 題）</a></div>
+      <div class="crumb"><a href="#/">← ${Z('回首頁')}</a></div>
+      <h1>${Z(g.full)}</h1>
+      <div class="mixed"><a class="btn big primary" href="#/play/${gid}/all/mix">${Z(`🎲 綜合測驗（隨機 ${ROUND} 題）`)}</a></div>
       <div class="units">${cards}</div>`;
   }
 
@@ -147,14 +149,14 @@
     const q = item.vq || item.q;
     if (s.ctrl && s.ctrl.destroy) s.ctrl.destroy();
     app.innerHTML = `
-      <div class="crumb"><a href="#/g/${s.gid}">← ${esc(s.title)}</a>
+      <div class="crumb"><a href="#/g/${s.gid}">← ${Z(s.title)}</a>
         <span class="dots">${s.list.map((_, k) => `<i class="${k < s.i ? (s.results[k] ? 'ok' : 'no') : k === s.i ? 'cur' : ''}"></i>`).join('')}</span></div>
       <div class="card" id="card">
-        <div class="qhead"><span class="qtype">${TYPE_NAME[q.type] || ''}</span><span class="qno">第 ${s.i + 1} / ${s.list.length} 題</span>
+        <div class="qhead"><span class="qtype">${Z(TYPE_NAME[q.type] || '')}</span><span class="qno">${Z(`第 ${s.i + 1} / ${s.list.length} 題`)}</span>
           <button class="btn ghost speak" id="speak" title="唸題目">🔊</button></div>
         <div class="qbody" id="qbody"></div>
         <div class="feedback hidden" id="fb"></div>
-        <div class="qfoot"><button class="btn primary big" id="check" disabled>對答案</button></div>
+        <div class="qfoot"><button class="btn primary big" id="check" disabled>${Z('對答案')}</button></div>
       </div>`;
     $('#speak').onclick = () => R.speak(q.q);
     const ctrl = s.ctrl = TYPES[q.type](q, $('#qbody'), () => { $('#check').disabled = !ctrl.ready(); });
@@ -174,7 +176,7 @@
     R.beep(r.correct);
     s.results[s.i] = r.correct;
     const btn = $('#check');
-    btn.textContent = s.i + 1 < s.list.length ? '下一題 →' : '看成績 🎉';
+    btn.innerHTML = s.i + 1 < s.list.length ? Z('下一題') + ' →' : Z('看成績') + ' 🎉';
     btn.disabled = false;
     btn.onclick = () => { s.i++; s.i < s.list.length ? showQuestion() : showSummary(); };
     fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -195,13 +197,13 @@
     app.innerHTML = `
       <div class="card summary">
         <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
-        <h1>答對 ${n} / ${t} 題</h1>
+        <h1>${Z(`答對 ${n} / ${t} 題`)}</h1>
         <p>${Z(stars === 3 ? '全部答對，好厲害！' : stars >= 2 ? '很棒喔！再加油一點點！' : '沒關係，多練習就會越來越好！')}</p>
-        <p class="hint">${left ? `這個範圍還有 ${left} 題沒寫過，「再練一回」會先出這些題。` : '這個範圍的題目都寫過了，再練會先出答錯的，再出比較久沒寫的。'}</p>
-        ${wrongs.length ? `<div class="wrong-list"><b>要再練習的題目：</b>${wrongs.map(x => `<div class="wq">${rich((x.vq || x.q).q)}</div>`).join('')}</div>` : ''}
+        <p class="hint">${Z(left ? `這個範圍還有 ${left} 題沒寫過，「再練一回」會先出這些題。` : '這個範圍的題目都寫過了，再練會先出答錯的，再出比較久沒寫的。')}</p>
+        ${wrongs.length ? `<div class="wrong-list"><b>${Z('要再練習的題目：')}</b>${wrongs.map(x => `<div class="wq">${rich((x.vq || x.q).q)}</div>`).join('')}</div>` : ''}
         <div class="row">
-          <button class="btn primary big" id="again">再練一回</button>
-          <a class="btn big" href="#/g/${s.gid}">回單元列表</a>
+          <button class="btn primary big" id="again">${Z('再練一回')}</button>
+          <a class="btn big" href="#/g/${s.gid}">${Z('回單元列表')}</a>
         </div>
       </div>`;
     $('#again').onclick = () => viewPlay(s.gid, s.unitId, s.mode === 'wrong' ? 'new' : s.mode);
@@ -325,7 +327,7 @@
     el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
       <div class="wlabel"><span>${Z('算式：')}</span><span class="seen">電腦看到：<b id="fseen">（還沒寫）</b></span></div>
       <canvas class="hand formula" id="fcv"></canvas>
-      <div class="pad-tools small"><button class="btn" id="fundo">↩️ 擦一筆</button><button class="btn" id="fclr">🧽 全部擦</button></div>
+      <div class="pad-tools small"><button class="btn" id="fundo">${Z('↩️ 擦一筆')}</button><button class="btn" id="fclr">${Z('🧽 全部擦')}</button></div>
       <div class="wans">${Z('答：')}<button class="blank" id="ablank">?</button> ${Z(q.unit || '')}</div>`;
     const hc = new R.HandCanvas($('#fcv', el), {
       onChange: () => {
@@ -432,15 +434,16 @@
   function viewTrain() {
     const chars = '0123456789+-='.split('');
     let cur = 0;
+    R.zy.on = zyMode() !== 'off';
     app.innerHTML = `
-      <div class="crumb"><a href="#/">← 回首頁</a></div>
-      <h1>✏️ 教電腦認識我的字</h1>
-      <p class="hint">每個字寫 3 次，電腦就會更認得${esc(SITE.kid === '孩子' ? '你' : SITE.kid)}的字。寫好一個按「記住」。</p>
+      <div class="crumb"><a href="#/">← ${Z('回首頁')}</a></div>
+      <h1>${Z('✏️ 教電腦認識我的字')}</h1>
+      <p class="hint">${Z(`每個字寫 3 次，電腦就會更認得${SITE.kid === '孩子' ? '你' : SITE.kid}的字。寫好一個按「記住」。`)}</p>
       <div class="train-chars" id="tchars"></div>
       <div class="card train">
-        <div class="tbig">請寫：<b id="tch"></b></div>
+        <div class="tbig">${Z('請寫：')}<b id="tch"></b></div>
         <canvas class="hand big" id="tcv"></canvas>
-        <div class="pad-tools"><button class="btn" id="tclr">🧽 擦掉</button><button class="btn primary" id="tsave">💾 記住</button></div>
+        <div class="pad-tools"><button class="btn" id="tclr">🧽 ${Z('擦掉')}</button><button class="btn primary" id="tsave">💾 ${Z('記住')}</button></div>
       </div>
       <div class="card">
         <b>試試看：</b>隨便寫幾個數字或算式，看電腦認不認得

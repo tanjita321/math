@@ -75,19 +75,44 @@
     return `<span class="zy"><span class="zc">${c}</span><span class="zp">${neutral ? '<i class="zn">˙</i>' : ''}<span class="zs">${syms.map(x => `<b>${x}</b>`).join('')}${tone ? `<i class="zt">${tone}</i>` : ''}</span></span></span>`;
   }
   // 把一段文字加上注音（破音字依 phrases 詞語判斷，最長的詞優先）
-  function zyText(text) {
+  // 聲調：1～4；輕聲字用它原本的聲調（變調要看原調）
+  const BASE = { '個': 4, '子': 3, '了': 3, '的': 1, '著': 2, '麼': 2, '嗎': 1, '們': 2 };
+  function toneOf(c, r) {
+    if (!r) return 0;
+    if (r[0] === '˙') return BASE[c] || 1;
+    return { 'ˊ': 2, 'ˇ': 3, 'ˋ': 4 }[r.slice(-1)] || 1;
+  }
+  // 讀音：先查詞語（破音字、輕聲），再查單字；最後處理「一」「不」的變調
+  function zyReadings(cs) {
     const D = zyDict(), P = (window.ZHUYIN && ZHUYIN.phrases) || {};
-    const cs = Array.from(String(text)), out = [];
+    const rd = new Array(cs.length);
     for (let i = 0; i < cs.length;) {
       let used = 0;
       for (let L = Math.min(4, cs.length - i); L >= 2 && !used; L--) {
         const w = cs.slice(i, i + L).join('');
-        if (P[w]) { const rs = P[w].split(' '); for (let k = 0; k < L; k++) out.push(zyCell(cs[i + k], rs[k] || D[cs[i + k]])); used = L; }
+        if (P[w]) { const rs = P[w].split(' '); for (let k = 0; k < L; k++) rd[i + k] = rs[k] || D[cs[i + k]]; used = L; }
       }
-      if (!used) { out.push(zyCell(cs[i], D[cs[i]])); used = 1; }
+      if (!used) { rd[i] = D[cs[i]]; used = 1; }
       i += used;
     }
-    return out.join('');
+    const base = rd.slice();
+    for (let i = 0; i < cs.length; i++) {
+      const next = cs[i + 1], prev = cs[i - 1];
+      const nt = next && isHan(next) ? toneOf(next, base[i + 1]) : 0;
+      if (cs[i] === '一') {
+        // 單獨唸、在詞尾、序數、數字裡（第一、十一、4個一、一年級）唸本調 ㄧ
+        if (!nt || prev === '第' || prev === '十' || next === '十' || prev === '個' || (next === '年' && cs[i + 2] === '級')) rd[i] = 'ㄧ';
+        else rd[i] = nt === 4 ? 'ㄧˊ' : 'ㄧˋ';   // 後面是四聲唸二聲，其他唸四聲
+      } else if (cs[i] === '不') {
+        rd[i] = nt === 4 ? 'ㄅㄨˊ' : 'ㄅㄨˋ';
+      }
+    }
+    return rd;
+  }
+  // 把一段文字加上注音
+  function zyText(text) {
+    const cs = Array.from(String(text)), rd = zyReadings(cs);
+    return cs.map((c, i) => zyCell(c, rd[i])).join('');
   }
   // 純文字轉 HTML：有開注音就加注音
   const txt = p => zy.on ? zyText(p) : esc(p).replace(/\n/g, '<br>');
