@@ -244,14 +244,16 @@
       if (!used) { rd[i] = D[cs[i]]; used = 1; }
       i += used;
     }
+    // 冊別名稱「一上」「一下」單獨出現時，「一」唸本調 ㄧ（「點一下」的一下仍照變調）
+    if (cs.length === 2 && cs[0] === '一' && (cs[1] === '上' || cs[1] === '下')) { rd[0] = 'ㄧ'; fixed[0] = true; }
     const base = rd.slice();
     for (let i = 0; i < cs.length; i++) {
       if (fixed[i]) continue;   // 詞語裡有指定讀音的就不變調
       const next = cs[i + 1], prev = cs[i - 1];
       const nt = next && isHan(next) ? toneOf(next, base[i + 1]) : 0;
       if (cs[i] === '一') {
-        // 單獨唸、在詞尾、序數、數字裡（第一、十一、4個一、一年級）唸本調 ㄧ
-        if (!nt || prev === '第' || prev === '十' || next === '十' || prev === '個' || (next === '年' && cs[i + 2] === '級')) rd[i] = 'ㄧ';
+        // 單獨唸、在詞尾、序數、數字裡（第一、十一、4個一）唸本調 ㄧ；一年級照變調唸 ㄧˋ
+        if (!nt || prev === '第' || prev === '十' || next === '十' || prev === '個') rd[i] = 'ㄧ';
         else rd[i] = nt === 4 ? 'ㄧˊ' : 'ㄧˋ';   // 後面是四聲唸二聲，其他唸四聲
       } else if (cs[i] === '不') {
         rd[i] = nt === 4 ? 'ㄅㄨˊ' : 'ㄅㄨˋ';
