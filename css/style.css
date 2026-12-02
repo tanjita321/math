@@ -283,3 +283,32 @@ body.hp-lock { overflow: hidden; }
 .zw { display: inline; min-width: 0; }
 .btn .zw { flex: 0 1 auto; }
 .btn:has(.zy) { max-width: 100%; flex-wrap: wrap; text-align: center; }
+
+/* ---------------- 一下新增的圖 ---------------- */
+svg.coins, svg.tenframe, svg.cubes, svg.solid, svg.fig, svg.gridbar, svg.nline, svg.split { vertical-align: middle; max-width: 100%; height: auto; }
+svg.gridbar, svg.nline, svg.tenframe { margin: 4px 0; }
+.packs { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; vertical-align: middle; margin: 4px; }
+.pack { display: inline-flex; flex-direction: column; align-items: center; border: 2px solid #c9a227; background: #fff3c4; border-radius: 10px; padding: 2px 6px; }
+.pack .pk-e { font-size: 26px; line-height: 1.1; }
+.pack b { font-size: 15px; color: #8a6d00; }
+table.cal, table.qtbl, table.hgrid { border-collapse: collapse; margin: 8px 0; background: #fff; font-size: 20px; line-height: 1.3; }
+table.cal caption { font-weight: 700; padding: 4px; }
+table.cal th, table.cal td { border: 1px solid #c6d2e3; width: 42px; height: 34px; text-align: center; }
+table.cal th:first-child, table.cal td:first-child { color: #d93025; }
+table.cal td.circ { background: #fff3c4; box-shadow: inset 0 0 0 3px #e8710a; border-radius: 50%; font-weight: 800; }
+table.qtbl th, table.qtbl td { border: 1.5px solid #9aa7b8; padding: 4px 12px; text-align: center; }
+table.qtbl th { background: #f1f5fb; }
+table.hgrid td { border: 1px solid #c6d2e3; width: 40px; height: 34px; text-align: center; font-size: 18px; }
+table.hgrid td.mk { background: #fff3c4; color: #e8710a; font-weight: 800; font-size: 22px; }
+.pgraph { display: inline-flex; gap: 6px; padding: 6px 10px; border-left: 2px solid #555; border-bottom: 2px solid #555; margin: 8px 0; background: #fff; }
+.pgc { display: flex; flex-direction: column; align-items: center; }
+.pgcell { width: 34px; height: 26px; line-height: 26px; text-align: center; color: #1a73e8; font-size: 22px; border-bottom: 1px dashed #dde3ec; }
+.pglab { font-size: 28px; margin-top: 4px; }
+.shelf { display: inline-flex; flex-direction: column; margin: 8px 0; border: 3px solid #a1887f; border-radius: 6px; background: #fffaf2; }
+.shrow { display: flex; gap: 10px; padding: 4px 12px; border-bottom: 5px solid #a1887f; }
+.shrow:last-child { border-bottom: 0; }
+.mitem svg.solid, .mitem svg.coins { max-width: 120px; }
+.opt svg.coins { max-width: 100%; }
+@media (max-width: 600px) { table.cal th, table.cal td, table.hgrid td { width: 30px; font-size: 15px; } }
+.grade .gname:has(.zy) { font-size: 32px; white-space: nowrap; }
+.grade.soon:has(.zy) { padding-top: 40px; }

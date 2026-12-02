@@ -59,8 +59,8 @@
       <section class="hero"><h1>${Z(SITE.hello)}</h1></section>
       <div class="grades">${GRADES.map(g => `
         <a class="grade ${g.ready ? '' : 'soon'}" ${g.ready ? `href="#/g/${g.id}"` : ''}>
-          <span class="gname">${g.name}</span><span class="gfull">${g.full}</span>
-          ${g.ready ? '' : '<span class="tag">準備中</span>'}
+          <span class="gname">${Z(g.name)}</span><span class="gfull">${Z(g.full)}</span>
+          ${g.ready ? '' : `<span class="tag">${Z('準備中')}</span>`}
         </a>`).join('')}</div>
       <div class="foot-links">
         <a href="#/train" class="btn">${Z('✏️ 教電腦認識我的字')}</a>

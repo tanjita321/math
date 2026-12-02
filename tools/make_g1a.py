@@ -384,6 +384,112 @@ for ops in ['+-', '-+']:
 add_chain(u10, CHAIN_T['--'][0], '--')
 add_chain(u10, CHAIN_T['++'][0], '++')
 
+# ---------- 一上補充題型（2026-12-02 第二次新增；獨立亂數，舊題目與題號不變）----------
+r3 = random.Random(20261204)
+def sh3(xs):
+    xs = list(xs); r3.shuffle(xs); return xs
+def ch3(u, q, correct, wrongs, **kw):
+    opts = sh3([correct] + list(wrongs))
+    add(u, type='choice', q=q, opts=[str(o) for o in opts], a=opts.index(correct), **kw)
+U = {x['id']: x for x in units}
+
+# 數到10：多1少1、一對一比多少、介於兩數中間
+u = U['u1']
+add(u, type='fill', q='比 5 多 1 的數是 {}，比 5 少 1 的數是 {}', a=[6, 4])
+add(u, type='fill', q='比 3 多 2 的數是 {}', a=[5])
+add(u, type='fill', q='比 9 少 2 的數是 {}', a=[7])
+add(u, type='fill', q='7 和 9 中間的數是 {}', a=[8])
+add(u, type='fill', q='{{pics:🐰:6}}\n{{pics:🥕:4}}\n一隻兔子配一根紅蘿蔔，兔子比紅蘿蔔多 {} 隻', a=[2])
+add(u, type='fill', q='{{pics:🐶:3}}\n{{pics:🦴:7}}\n一隻小狗配一根骨頭，骨頭比小狗多 {} 根', a=[4])
+add(u, type='fill', q='數一數：{{items:🐶,🐱,🐶,🐱,🐱,🐶,🐱}}🐱 有 {} 隻，🐶 有 {} 隻', a=[4, 3])
+ch3(u, '哪一個數比 6 大，又比 8 小？', '7', ['5', '9'])
+add(u, type='tf', q='0 表示一個都沒有。', a=True)
+add(u, type='order', q='從大排到小，依序點一點', items=['3', '10', '6', '8', '1'], a=[1, 3, 2, 0, 4])
+
+# 比長短：高矮、遞移比較、用方格量
+u = U['u2']
+ch3(u, '〈主角〉比小美高，小美比小明高，誰最矮？', '小明', ['〈主角〉', '小美'])
+ch3(u, '哥哥比〈主角〉高，〈主角〉比妹妹高，誰最高？', '哥哥', ['〈主角〉', '妹妹'])
+add(u, type='fill', q='紙條有幾格長？{{gridbar:6:#81c995:9}}有 {} 格長', a=[6])
+add(u, type='fill', q='紅色{{gridbar:7:#f28b82:9}}藍色{{gridbar:4:#8ab4f8:9}}紅色比藍色長 {} 格', a=[3])
+add(u, type='tf', q='彎彎的繩子要拉直，才能比長短。', a=True)
+ch3(u, '比長短的時候，哪一種方法是對的？', '一端對齊，再看另一端', ['隨便放著看', '只看哪一條比較粗'])
+add(u, type='order', q='從長排到短，依序點一點', items=['{{bar:4:#f28b82}}', '{{bar:7:#81c995}}', '{{bar:2:#8ab4f8}}'], a=[1, 0, 2])
+
+# 順序與位置：上下、前後、從右邊數
+u = U['u3']
+SH = '🍎,🍌,🍇;🐶,🐱,🐰;🚗,🚌,🚲'
+ch3(u, f'看架子回答：{{{{shelf:{SH}}}}}🐱 的上面是什麼？', '🍌', ['🚌', '🐶'])
+ch3(u, f'看架子回答：{{{{shelf:{SH}}}}}🐱 的下面是什麼？', '🚌', ['🍌', '🐰'])
+ch3(u, f'看架子回答：{{{{shelf:{SH}}}}}最下面一層，從左邊數來第 3 個是什麼？', '🚲', ['🚗', '🐰'])
+add(u, type='fill', q=f'看架子回答：{{{{shelf:{SH}}}}}🍇 在從上面數來第 {{}} 層', a=[1])
+add(u, type='fill', q='小朋友排成一排，〈主角〉前面有 2 個人，後面有 3 個人，這一排一共有 {} 個人。', a=[6])
+add(u, type='fill', q='小明排第 4 個，小美排在小明後面，中間隔 1 個人，小美排第 {} 個。', a=[6])
+add(u, type='fill', q='{{row:🐶,🐱,🐰,🐻,🐼}}🐱 從左邊數來是第 2 個，從右邊數來是第 {} 個', a=[4])
+
+# 分與合：分合圖
+u = U['u4']
+for t, l, r, ans in [(8, 3, '□', 5), (9, '□', 4, 5), ('□', 4, 3, 7), (10, 6, '□', 4)]:
+    add(u, type='fill', q=f'看分合圖：{{{{split:{t}:{l}:{r}}}}}? 是 {{}}', a=[ans])
+ch3(u, '哪一組合起來是 10？', '6 和 4', ['5 和 4', '3 和 6'])
+add(u, type='fill', q='10 可以分成 3 和 {}，也可以分成 8 和 {}', a=[7, 2])
+add(u, type='fill', q='{{pics:🍓:9}}9 顆草莓放在兩個盤子，一個盤子 6 顆，另一個盤子 {} 顆', a=[3])
+
+# 認識形狀：立體形狀圖、規律、拼成的圖
+u = U['u5']
+ch3(u, '哪一個是球？', '{{solid:ball}}', ['{{solid:cyl}}', '{{solid:box}}'])
+ch3(u, '哪一個的形狀和罐頭 🥫 一樣？', '{{solid:cyl}}', ['{{solid:ball}}', '{{solid:cube}}'])
+ch3(u, '哪一個像箱子 📦 的形狀？', '{{solid:box}}', ['{{solid:ball}}', '{{solid:cyl}}'])
+for seq, nxt, wr in [('circle,square,circle,square,circle', 'square', ['circle', 'triangle']),
+                     ('triangle,triangle,circle,triangle,triangle', 'circle', ['triangle', 'square'])]:
+    opts = sh3([nxt] + wr)
+    add(u, type='choice', q=f'照規律，下一個是哪一個圖形？{{{{shapes:{seq}}}}}', opts=[f'{{{{shape:{k}}}}}' for k in opts], a=opts.index(nxt))
+add(u, type='fill', q='這個圖用了幾個三角形？{{fig:rocket}}有 {} 個', a=[3])
+add(u, type='fill', q='這個圖用了幾個圓形？{{fig:robot}}有 {} 個', a=[2])
+ch3(u, '哪一個圖形有 3 個角？', '{{shape:triangle}}', ['{{shape:square}}', '{{shape:circle}}'])
+add(u, type='tf', q='長方形有 4 個角。', a=True)
+
+# 加法：看圖寫算式、加 0、交換
+u = U['u6']
+for e, a_, b_, un in [('🐟', 5, 3, '條'), ('🌷', 6, 4, '朵'), ('🐥', 2, 7, '隻')]:
+    add(u, type='write', q=f'看圖寫加法算式：\n{{{{pics:{e}:{a_}}}}} 和 {{{{pics:{e}:{b_}}}}}\n合起來有幾{un}？請寫算式和答案。', a=a_ + b_, op='+', unit=un)
+add(u, type='tf', q='任何數加 0，答案還是原來的數。', a=True)
+add(u, type='fill', q='5 + 2 = 2 + {}', a=[5], big=True)
+ch3(u, '哪一個算式的答案和 4 + 5 一樣？', '6 + 3', ['4 + 4', '5 + 5'])
+
+# 減法：看圖寫算式、比多少、減 0、減自己
+u = U['u7']
+add(u, type='write', q='看圖寫減法算式：\n有 {{pics:🍪:8}}\n吃掉了 {{pics:🍪:3}}\n還剩幾塊？請寫算式和答案。', a=5, op='-', unit='塊')
+add(u, type='write', q='看圖寫減法算式：\n有 {{pics:🎈:9}}\n飛走了 {{pics:🎈:4}}\n還剩幾個？請寫算式和答案。', a=5, op='-', unit='個')
+add(u, type='write', q='{{pics:🐥:7}}\n{{pics:🐸:4}}\n🐥 比 🐸 多幾隻？請寫算式和答案。', a=3, op='-', unit='隻')
+add(u, type='write', q='{{pics:🍎:3}}\n{{pics:🍊:8}}\n🍎 比 🍊 少幾顆？請寫算式和答案。', a=5, op='-', unit='顆')
+add(u, type='tf', q='一個數減掉自己，答案是 0。', a=True)
+add(u, type='fill', q='8 - {} = 8', a=[0], big=True)
+
+# 數到30：數線、一包 10 個、介於中間
+u = U['u8']
+add(u, type='fill', q='數線上的 A 和 B 是多少？{{nline:0:30:5:A=12,B=27}}A 是 {}，B 是 {}', a=[12, 27])
+add(u, type='fill', q='一包有 10 顆。{{packs:🍬:2:6}}一共有 {} 顆', a=[26])
+add(u, type='fill', q='比 19 大、比 22 小的數有 20 和 {}', a=[21])
+ch3(u, '哪一個數在 18 和 21 中間？', '19', ['17', '22'])
+add(u, type='fill', q='3 個十是 {}', a=[30])
+
+# 認識時鐘：事情先後、半點的短針
+u = U['u9']
+add(u, type='order', q='早上的事情，先做的排前面，依序點一點', items=['🪥 刷牙', '🌅 起床', '🎒 上學', '🍳 吃早餐'], a=[1, 0, 3, 2])
+ch3(u, '6 點半的時候，短針指在哪裡？', '6 和 7 的中間', ['剛好指著 6', '剛好指著 7'])
+ch3(u, '哪一個時鐘是 11 點半？', '{{clock:11:30}}', ['{{clock:11:0}}', '{{clock:10:30}}'])
+add(u, type='tf', q='長針比短針長。', a=True)
+
+# 總複習：填 + 或 -、看算式選故事
+u = U['u10']
+for a_, b_, op in [(6, 3, '+'), (8, 5, '-'), (10, 4, '-')]:
+    v = a_ + b_ if op == '+' else a_ - b_
+    add(u, type='choice', q=f'{a_} ○ {b_} = {v}，○ 裡要填什麼？', opts=['+', '-'], a=0 if op == '+' else 1, big=True)
+ch3(u, '哪一個故事可以用 7 - 2 = 5 來算？', '有 7 顆糖，吃掉 2 顆', ['有 7 顆糖，又買了 2 顆'])
+ch3(u, '哪一個故事可以用 4 + 3 = 7 來算？', '有 4 隻鳥，又飛來 3 隻', ['有 4 隻鳥，飛走了 3 隻'])
+add(u, type='choice', q='比大小：3 + 4 ○ 9 - 2', opts=['>', '<', '='], a=2, big=True)
+
 data = {'title': '一年級上學期', 'units': units}
 out = os.path.join(os.path.dirname(__file__), '..', 'data', 'g1a.js')
 with open(out, 'w', encoding='utf-8') as f:

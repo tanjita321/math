@@ -55,6 +55,155 @@
     return s + '</span>';
   }
 
+  /* ---------- 一下新增的圖 ---------- */
+  // 錢幣：{{coins:50,10,10,5,1}}，100 是紙鈔
+  function coinsSVG(list) {
+    const vals = list.split(',').map(Number).filter(Boolean);
+    const R0 = { 1: 15, 5: 18, 10: 21, 50: 24 };
+    const FILL = { 1: '#e3b26a', 5: '#d5d9df', 10: '#dfe3ea', 50: '#f3d05a' };
+    let x = 4, s = '';
+    for (const v of vals) {
+      if (v >= 100) {
+        s += `<g><rect x="${x}" y="8" width="96" height="48" rx="5" fill="${v >= 1000 ? '#a7c7f2' : '#f4a7a7'}" stroke="#8a4b4b" stroke-width="2"/><rect x="${x + 6}" y="14" width="84" height="36" rx="3" fill="none" stroke="#fff" stroke-width="1.5"/><text x="${x + 48}" y="40" font-size="20" font-weight="800" text-anchor="middle" fill="#6b2b2b">${v}</text></g>`;
+        x += 104;
+      } else {
+        const r = R0[v] || 18;
+        s += `<g><circle cx="${x + r}" cy="32" r="${r}" fill="${FILL[v] || '#ddd'}" stroke="#777" stroke-width="2"/><circle cx="${x + r}" cy="32" r="${r - 4}" fill="none" stroke="#fff" stroke-width="1.2"/><text x="${x + r}" y="${32 + r * 0.33}" font-size="${r * 0.95}" font-weight="800" text-anchor="middle" fill="#444">${v}</text></g>`;
+        x += 2 * r + 6;
+      }
+    }
+    return `<svg class="coins" width="${x}" height="64" viewBox="0 0 ${x} 64">${s}</svg>`;
+  }
+  // 十格框：{{tenframe:9:4}} 左框 9 個紅點、右框 4 個藍點
+  function tenframeSVG(a, b) {
+    a = +a; b = +b;
+    const c = 30, frames = b > 0 || a > 10 ? 2 : 1, W = frames * (5 * c + 16);
+    let s = `<svg class="tenframe" width="${W}" height="${2 * c + 8}" viewBox="0 0 ${W} ${2 * c + 8}">`;
+    for (let f = 0; f < frames; f++) {
+      const ox = 4 + f * (5 * c + 16), n = f === 0 ? Math.min(a, 10) : (a > 10 ? a - 10 : b), col = f === 0 ? '#e8453c' : (a > 10 ? '#e8453c' : '#1a73e8');
+      for (let i = 0; i < 10; i++) {
+        const x = ox + (i % 5) * c, y = 4 + Math.floor(i / 5) * c;
+        s += `<rect x="${x}" y="${y}" width="${c}" height="${c}" fill="#fff" stroke="#555" stroke-width="1.5"/>`;
+        if (i < n) s += `<circle cx="${x + c / 2}" cy="${y + c / 2}" r="${c / 2 - 5}" fill="${col}"/>`;
+      }
+    }
+    return s + '</svg>';
+  }
+  // 積木：{{cubes:3,2,1}} 每一疊幾個，從左到右
+  function cubesSVG(list) {
+    const hs = list.split(',').map(Number), u = 30, d = 12;
+    const W = hs.length * u + d + 8, H = Math.max(...hs) * u + d + 8;
+    let s = `<svg class="cubes" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+    hs.forEach((h, i) => {
+      for (let k = 0; k < h; k++) {
+        const x = 4 + i * u, y = H - 4 - (k + 1) * u;
+        s += `<polygon points="${x + u},${y} ${x + u + d},${y - d} ${x + u + d},${y + u - d} ${x + u},${y + u}" fill="#e0a64c" stroke="#7a5216" stroke-width="1.2"/>`;
+        s += `<polygon points="${x},${y} ${x + d},${y - d} ${x + u + d},${y - d} ${x + u},${y}" fill="#ffd98a" stroke="#7a5216" stroke-width="1.2"/>`;
+        s += `<rect x="${x}" y="${y}" width="${u}" height="${u}" fill="#f6bd60" stroke="#7a5216" stroke-width="1.2"/>`;
+      }
+    });
+    return s + '</svg>';
+  }
+  // 立體形體：{{solid:ball|cyl|cube|box}}
+  function solidSVG(k, size = 90) {
+    const inner = {
+      ball: `<circle cx="50" cy="50" r="40" fill="#8ab4f8" stroke="#555" stroke-width="2.5"/><path d="M10,50 Q50,72 90,50" fill="none" stroke="#555" stroke-width="1.5" stroke-dasharray="4 3"/><ellipse cx="36" cy="34" rx="10" ry="6" fill="#fff" opacity=".6"/>`,
+      cyl: `<path d="M22,22 L22,80 A28,10 0 0 0 78,80 L78,22" fill="#81c995" stroke="#555" stroke-width="2.5"/><ellipse cx="50" cy="22" rx="28" ry="10" fill="#b7e1c1" stroke="#555" stroke-width="2.5"/>`,
+      cube: `<polygon points="18,34 34,18 82,18 66,34" fill="#ffd98a" stroke="#555" stroke-width="2.5"/><polygon points="66,34 82,18 82,66 66,82" fill="#e0a64c" stroke="#555" stroke-width="2.5"/><rect x="18" y="34" width="48" height="48" fill="#f6bd60" stroke="#555" stroke-width="2.5"/>`,
+      box: `<polygon points="6,44 20,30 94,30 80,44" fill="#f8b4b0" stroke="#555" stroke-width="2.5"/><polygon points="80,44 94,30 94,62 80,76" fill="#d9776f" stroke="#555" stroke-width="2.5"/><rect x="6" y="44" width="74" height="32" fill="#f28b82" stroke="#555" stroke-width="2.5"/>`,
+    }[k] || '';
+    return `<svg class="solid" width="${size}" height="${size}" viewBox="0 0 100 100">${inner}</svg>`;
+  }
+  // 用圖形拼成的圖：{{fig:house|rocket|robot}}
+  function figSVG(k) {
+    const T = (p, c = '#f28b82') => `<polygon points="${p}" fill="${c}" stroke="#555" stroke-width="2.5"/>`;
+    const Q = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="#555" stroke-width="2.5"/>`;
+    const C = (x, y, r, c = '#8ab4f8') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="#555" stroke-width="2.5"/>`;
+    const f = {
+      house: [160, 150, T('20,70 80,20 140,70') + Q(30, 70, 100, 70, '#81c995') + Q(45, 85, 30, 30, '#8ab4f8') + Q(90, 90, 26, 50, '#fdd663') + C(145, 25, 12, '#fdd663')],
+      rocket: [140, 190, T('70,8 45,55 95,55') + Q(45, 55, 50, 90, '#fdd663') + C(70, 80, 10) + C(70, 112, 10) + T('45,110 20,150 45,145') + T('95,110 120,150 95,145')],
+      robot: [170, 200, T('85,5 70,30 100,30', '#fdd663') + Q(60, 30, 50, 50, '#81c995') + C(75, 52, 7) + C(95, 52, 7) + Q(50, 85, 70, 60, '#8ab4f8') + Q(20, 90, 26, 14, '#fdd663') + Q(124, 90, 26, 14, '#fdd663') + Q(60, 148, 18, 44, '#f28b82') + Q(92, 148, 18, 44, '#f28b82')],
+    }[k];
+    if (!f) return '';
+    return `<svg class="fig" width="${f[0]}" height="${f[1]}" viewBox="0 0 ${f[0]} ${f[1]}">${f[2]}</svg>`;
+  }
+  // 方格紙條：{{gridbar:長度:顏色:總格數}}
+  function gridbarSVG(n, color, total) {
+    n = +n; total = +(total || n + 2);
+    const u = 26, W = total * u + 4;
+    let s = `<svg class="gridbar" width="${W}" height="${u + 4}" viewBox="0 0 ${W} ${u + 4}">`;
+    for (let i = 0; i < total; i++) s += `<rect x="${2 + i * u}" y="2" width="${u}" height="${u}" fill="#fff" stroke="#c6d2e3"/>`;
+    s += `<rect x="2" y="6" width="${n * u}" height="${u - 8}" rx="3" fill="${esc(color || '#f28b82')}" stroke="#555" stroke-width="1.5" opacity=".9"/>`;
+    return s + '</svg>';
+  }
+  // 數線：{{nline:起點:終點:標數字間隔:A=34,B=40}}
+  function nlineSVG(a, b, step, marks) {
+    a = +a; b = +b; step = +step || 1;
+    const n = b - a, u = Math.max(18, Math.min(40, 600 / n)), W = n * u + 40;
+    let s = `<svg class="nline" width="${W}" height="78" viewBox="0 0 ${W} 78"><line x1="10" y1="44" x2="${W - 6}" y2="44" stroke="#333" stroke-width="2"/><polygon points="${W - 6},44 ${W - 14},39 ${W - 14},49" fill="#333"/>`;
+    const mk = {};
+    (marks || '').split(',').filter(Boolean).forEach(t => { const [k, v] = t.split('='); mk[v] = k; });
+    for (let i = 0; i <= n; i++) {
+      const x = 20 + i * u, v = a + i, big = (v - a) % step === 0;
+      s += `<line x1="${x}" y1="${big ? 36 : 39}" x2="${x}" y2="${big ? 52 : 49}" stroke="#333" stroke-width="${big ? 2 : 1.2}"/>`;
+      if (big && !mk[v]) s += `<text x="${x}" y="70" font-size="14" text-anchor="middle" fill="#333">${v}</text>`;
+      if (mk[v]) s += `<polygon points="${x},34 ${x - 6},22 ${x + 6},22" fill="#e8710a"/><text x="${x}" y="17" font-size="17" font-weight="800" text-anchor="middle" fill="#e8710a">${esc(mk[v])}</text>`;
+    }
+    return s + '</svg>';
+  }
+  // 分合圖：{{split:8:3:□}}
+  function splitSVG(t, l, r) {
+    const node = (x, y, v) => `<circle cx="${x}" cy="${y}" r="22" fill="${v === '□' ? '#fff7e0' : '#fff'}" stroke="${v === '□' ? '#e8710a' : '#555'}" stroke-width="2.5"/><text x="${x}" y="${y + 9}" font-size="26" font-weight="800" text-anchor="middle" fill="${v === '□' ? '#e8710a' : '#333'}">${esc(v === '□' ? '?' : v)}</text>`;
+    return `<svg class="split" width="150" height="130" viewBox="0 0 150 130"><line x1="75" y1="34" x2="35" y2="90" stroke="#555" stroke-width="2.5"/><line x1="75" y1="34" x2="115" y2="90" stroke="#555" stroke-width="2.5"/>${node(75, 28, t)}${node(35, 100, l)}${node(115, 100, r)}</svg>`;
+  }
+  // 一包 10 個：{{packs:🍬:3:4}} 3 包和 4 個
+  function packs(e, t, o) {
+    let s = '<span class="packs">';
+    for (let i = 0; i < +t; i++) s += `<span class="pack"><span class="pk-e">${esc(e)}</span><b>10</b></span>`;
+    if (+o) s += pics(e, o);
+    return s + '</span>';
+  }
+  // 月曆：{{cal:2027:3:12,19}}（圈起來的日期）
+  function calHTML(y, m, circ) {
+    y = +y; m = +m;
+    const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
+    const cs = (circ || '').split(',').map(Number);
+    let h = `<table class="cal"><caption>${y} ${txt('年')} ${m} ${txt('月')}</caption><tr>${'日一二三四五六'.split('').map(d => `<th>${txt(d)}</th>`).join('')}</tr><tr>`;
+    for (let i = 0; i < first; i++) h += '<td></td>';
+    for (let d = 1; d <= days; d++) {
+      h += `<td class="${cs.includes(d) ? 'circ' : ''}">${d}</td>`;
+      if ((first + d) % 7 === 0 && d < days) h += '</tr><tr>';
+    }
+    return h + '</tr></table>';
+  }
+  // 表格：{{tbl:水果|🍎|🍌;人數|5|3}}（第一列是標題）
+  function tblHTML(arg) {
+    const rows = arg.split(';').map(r => r.split('|'));
+    return `<table class="qtbl">${rows.map((r, i) => `<tr>${r.map((c, j) => i === 0 || j === 0 ? `<th>${txt(c)}</th>` : `<td>${txt(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+  }
+  // 圖形統計圖：{{pgraph:🍎=5,🍌=3}}
+  function pgraphHTML(arg) {
+    const cols = arg.split(',').map(t => t.split('='));
+    const max = Math.max(...cols.map(c => +c[1]));
+    return `<div class="pgraph">${cols.map(([e, n]) => `<div class="pgc">${Array.from({ length: max }, (_, i) => `<span class="pgcell">${i < max - +n ? '' : '●'}</span>`).join('')}<span class="pglab">${esc(e)}</span></div>`).join('')}</div>`;
+  }
+  // 百數表的一部分：{{hgrid:41:3:45=A,58=B}} 從 41 開始 3 列
+  function hgridHTML(start, rows, marks) {
+    const mk = {};
+    (marks || '').split(',').filter(Boolean).forEach(t => { const [v, k] = t.split('='); mk[v] = k; });
+    let h = '<table class="hgrid">';
+    for (let r = 0; r < +rows; r++) {
+      h += '<tr>';
+      for (let c = 0; c < 10; c++) { const v = +start + r * 10 + c; h += mk[v] ? `<td class="mk">${esc(mk[v])}</td>` : `<td>${v}</td>`; }
+      h += '</tr>';
+    }
+    return h + '</table>';
+  }
+  // 架子：{{shelf:🍎,🍌,🍇;🐶,🐱,🐰}} 一層一列，第一列在最上面
+  function shelfHTML(arg) {
+    return `<div class="shelf">${arg.split(';').map(r => `<div class="shrow">${r.split(',').map(x => `<span class="pic">${esc(x)}</span>`).join('')}</div>`).join('')}</div>`;
+  }
+
   /* ---------- 注音：國字右邊直排注音（課本樣式）。字典在 data/zhuyin.js ---------- */
   const zy = { on: false };
   let ZD = null;
@@ -85,18 +234,19 @@
   // 讀音：先查詞語（破音字、輕聲），再查單字；最後處理「一」「不」的變調
   function zyReadings(cs) {
     const D = zyDict(), P = (window.ZHUYIN && ZHUYIN.phrases) || {};
-    const rd = new Array(cs.length);
+    const rd = new Array(cs.length), fixed = new Array(cs.length);
     for (let i = 0; i < cs.length;) {
       let used = 0;
       for (let L = Math.min(4, cs.length - i); L >= 2 && !used; L--) {
         const w = cs.slice(i, i + L).join('');
-        if (P[w]) { const rs = P[w].split(' '); for (let k = 0; k < L; k++) rd[i + k] = rs[k] || D[cs[i + k]]; used = L; }
+        if (P[w]) { const rs = P[w].split(' '); for (let k = 0; k < L; k++) { rd[i + k] = rs[k] || D[cs[i + k]]; fixed[i + k] = !!rs[k]; } used = L; }
       }
       if (!used) { rd[i] = D[cs[i]]; used = 1; }
       i += used;
     }
     const base = rd.slice();
     for (let i = 0; i < cs.length; i++) {
+      if (fixed[i]) continue;   // 詞語裡有指定讀音的就不變調
       const next = cs[i + 1], prev = cs[i - 1];
       const nt = next && isHan(next) ? toneOf(next, base[i + 1]) : 0;
       if (cs[i] === '一') {
@@ -135,6 +285,22 @@
         case 'row': return `<div class="rowline"><span class="lr">${txt('左')}</span>` + arg.split(',').map(x => `<span class="pic">${esc(x)}</span>`).join('') + `<span class="lr">${txt('右')}</span></div>`;
         case 'tens': return `<div>${tensSVG(a[0], a[1])}</div>`;
         case 'measure': return `<div>${measureSVG(+a[0])}</div>`;
+        case 'coins': return coinsSVG(arg);
+        case 'tenframe': return `<div>${tenframeSVG(a[0], a[1])}</div>`;
+        case 'cubes': return cubesSVG(arg);
+        case 'solid': return solidSVG(a[0]);
+        case 'solids': return '<div class="shapes">' + arg.split(',').map(k => solidSVG(k, 70)).join('') + '</div>';
+        case 'fig': return `<div>${figSVG(a[0])}</div>`;
+        case 'gridbar': return `<div>${gridbarSVG(a[0], a[1], a[2])}</div>`;
+        case 'nline': return `<div>${nlineSVG(a[0], a[1], a[2], a[3])}</div>`;
+        case 'split': return splitSVG(a[0], a[1], a[2]);
+        case 'packs': return packs(a[0], a[1], a[2]);
+        case 'items': return '<span class="pics">' + arg.split(',').map(x => `<span class="pic">${esc(x)}</span>`).join('') + '</span>';
+        case 'cal': return calHTML(a[0], a[1], a[2]);
+        case 'tbl': return tblHTML(arg);
+        case 'pgraph': return pgraphHTML(arg);
+        case 'hgrid': return hgridHTML(a[0], a[1], a[2]);
+        case 'shelf': return shelfHTML(arg);
         default: return esc(p);
       }
     }).join('');
@@ -260,5 +426,5 @@
     destroy() { this.ro.disconnect(); }
   }
 
-  window.R = { esc, rich, zy, zyText, plain, speak, beep, clockSVG, shapeSVG, HandCanvas };
+  window.R = { esc, rich, zy, zyText, plain, speak, beep, clockSVG, shapeSVG, solidSVG, coinsSVG, HandCanvas };
 })();

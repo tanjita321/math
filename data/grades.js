@@ -1,7 +1,7 @@
 /* 年級學期清單。ready: true 代表題庫已完成；file 是題庫檔名（放在 data 資料夾）。 */
 window.GRADES = [
   { id: '1a', name: '一上', full: '一年級上學期', ready: true, file: 'g1a.js' },
-  { id: '1b', name: '一下', full: '一年級下學期', ready: false, file: 'g1b.js' },
+  { id: '1b', name: '一下', full: '一年級下學期', ready: true, file: 'g1b.js' },
   { id: '2a', name: '二上', full: '二年級上學期', ready: false, file: 'g2a.js' },
   { id: '2b', name: '二下', full: '二年級下學期', ready: false, file: 'g2b.js' },
   { id: '3a', name: '三上', full: '三年級上學期', ready: false, file: 'g3a.js' },
