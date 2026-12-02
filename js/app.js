@@ -43,6 +43,7 @@
     else { n.className = 'net off'; n.textContent = '🟠 暫存在這台' + (q ? `（${q} 筆待上傳）` : ''); n.title = Store.reason; }
   }
   Store.onChange(renderNet);
+  $('#helpBtn').addEventListener('click', () => Help.open(location.hash.startsWith('#/parent') ? 'parent' : 'start'));
   $('#net').addEventListener('click', () => { if (Store.localOnly) { toast('紀錄存在這台裝置的瀏覽器裡，換裝置或清除瀏覽資料就看不到了'); return; } toast(Store.online ? '紀錄都存在 NAS 上' : Store.reason + '，正在重試…'); Store.sync(); });
 
   /* ---------------- 首頁 ---------------- */
@@ -57,7 +58,9 @@
       <div class="foot-links">
         <a href="#/train" class="btn">✏️ 教電腦認識我的字</a>
         <a href="#/parent" class="btn">👨‍👩‍👧 家長區</a>
+        <button class="btn" id="homeHelp">📖 使用說明</button>
       </div>`;
+    $('#homeHelp').onclick = () => Help.open('start');
   }
 
   /* ---------------- 單元列表 ---------------- */
@@ -507,6 +510,7 @@
       <div class="card">
         ${Store.localOnly ? `<p>紀錄位置：📱 這台裝置的瀏覽器（換裝置、換瀏覽器或清除瀏覽資料就會不見）</p>` : `<p>紀錄位置：${Store.online ? '🟢 NAS（所有裝置共用）' : '🟠 ' + esc(Store.reason)}　${Store.pendingCount() ? `這台還有 ${Store.pendingCount()} 筆待上傳` : ''}
         <button class="btn" id="resync">🔄 重新同步</button></p>`}
+        <p><button class="btn mini" id="parentHelp">📖 家長區怎麼用？紀錄存在哪？</button></p>
         <p>共作答 ${atts.length} 次。手寫算式需要家長確認的有 <b>${pendingN}</b> 題。</p>
         <table class="stat"><tr><th>冊</th><th>單元</th><th>作答次數</th><th>正確率</th><th></th></tr>${table}</table>
         <p><button class="btn danger del" data-all="1">🗑 清除全部作答紀錄</button></p>
@@ -533,6 +537,7 @@
           <div class="rbtns"><button class="btn mini del" data-one="${esc(a.aid)}">🗑 刪除這筆</button></div>
         </div>`;
       }).join('') || '<p class="msg">還沒有紀錄</p>'}</div>`;
+    $('#parentHelp').onclick = () => Help.open('parent');
     if ($('#resync')) $('#resync').onclick = async () => { await Store.sync(); viewParent(); };
     $$('.filters .btn').forEach(b => b.onclick = () => { parentFilter = b.dataset.f; viewParent(); });
     $$('.rbtns .btn[data-aid]').forEach(b => b.onclick = async () => { await Store.review(b.dataset.aid, b.dataset.c === '1'); viewParent(); });
