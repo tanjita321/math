@@ -55,6 +55,43 @@
     return s + '</span>';
   }
 
+  /* ---------- 注音：國字右邊直排注音（課本樣式）。字典在 data/zhuyin.js ---------- */
+  const zy = { on: false };
+  let ZD = null;
+  function zyDict() {
+    if (ZD) return ZD;
+    ZD = {};
+    if (window.ZHUYIN) ZHUYIN.chars.split(' ').forEach(t => { const c = Array.from(t)[0]; ZD[c] = t.slice(c.length); });
+    return ZD;
+  }
+  const isHan = c => /[\u4e00-\u9fff]/.test(c);
+  function zyCell(c, r) {
+    if (c === '\n') return '<br>';
+    if (!r || !isHan(c)) return esc(c);
+    const neutral = r[0] === '˙';
+    const body = neutral ? r.slice(1) : r;
+    const tone = /[ˊˇˋ]$/.test(body) ? body.slice(-1) : '';
+    const syms = Array.from(tone ? body.slice(0, -1) : body);
+    return `<span class="zy"><span class="zc">${c}</span><span class="zp">${neutral ? '<i class="zn">˙</i>' : ''}<span class="zs">${syms.map(x => `<b>${x}</b>`).join('')}${tone ? `<i class="zt">${tone}</i>` : ''}</span></span></span>`;
+  }
+  // 把一段文字加上注音（破音字依 phrases 詞語判斷，最長的詞優先）
+  function zyText(text) {
+    const D = zyDict(), P = (window.ZHUYIN && ZHUYIN.phrases) || {};
+    const cs = Array.from(String(text)), out = [];
+    for (let i = 0; i < cs.length;) {
+      let used = 0;
+      for (let L = Math.min(4, cs.length - i); L >= 2 && !used; L--) {
+        const w = cs.slice(i, i + L).join('');
+        if (P[w]) { const rs = P[w].split(' '); for (let k = 0; k < L; k++) out.push(zyCell(cs[i + k], rs[k] || D[cs[i + k]])); used = L; }
+      }
+      if (!used) { out.push(zyCell(cs[i], D[cs[i]])); used = 1; }
+      i += used;
+    }
+    return out.join('');
+  }
+  // 純文字轉 HTML：有開注音就加注音
+  const txt = p => zy.on ? zyText(p) : esc(p).replace(/\n/g, '<br>');
+
   // 把題目裡的 {{...}} 轉成圖；blankFn 用來產生填空格
   function rich(text, blankFn) {
     let bi = 0;
@@ -62,7 +99,7 @@
     return parts.map(p => {
       if (p === '{}') return blankFn ? blankFn(bi++) : '（　）';
       const m = p.match(/^\{\{([a-z]+):?(.*)\}\}$/);
-      if (!m) return esc(p).replace(/\n/g, '<br>');
+      if (!m) return txt(p);
       const [, kind, arg] = m, a = arg.split(':');
       switch (kind) {
         case 'pics': return pics(a[0], a[1]);
@@ -70,7 +107,7 @@
         case 'bar': return `<div>${barSVG(+a[0], a[1] || '#8ab4f8')}</div>`;
         case 'shape': return shapeSVG(a[0]);
         case 'shapes': return '<div class="shapes">' + arg.split(',').map(k => shapeSVG(k, 56)).join('') + '</div>';
-        case 'row': return '<div class="rowline"><span class="lr">左</span>' + arg.split(',').map(x => `<span class="pic">${esc(x)}</span>`).join('') + '<span class="lr">右</span></div>';
+        case 'row': return `<div class="rowline"><span class="lr">${txt('左')}</span>` + arg.split(',').map(x => `<span class="pic">${esc(x)}</span>`).join('') + `<span class="lr">${txt('右')}</span></div>`;
         case 'tens': return `<div>${tensSVG(a[0], a[1])}</div>`;
         case 'measure': return `<div>${measureSVG(+a[0])}</div>`;
         default: return esc(p);
@@ -198,5 +235,5 @@
     destroy() { this.ro.disconnect(); }
   }
 
-  window.R = { esc, rich, plain, speak, beep, clockSVG, shapeSVG, HandCanvas };
+  window.R = { esc, rich, zy, zyText, plain, speak, beep, clockSVG, shapeSVG, HandCanvas };
 })();

@@ -35,6 +35,12 @@
     });
   }
 
+  /* 注音設定（存在這台裝置）：auto＝一、二年級有注音；on＝都有；off＝都沒有 */
+  const ZY_KEY = 'qm_zhuyin';
+  const zyMode = () => { try { return localStorage.getItem(ZY_KEY) || 'auto'; } catch (e) { return 'auto'; } };
+  const Z = t => R.zy.on ? R.zyText(t) : esc(t);   // 給孩子看的提示文字：開注音時也加注音
+  const zyFor = gid => { const m = zyMode(); return m === 'on' || (m === 'auto' && /^[12][ab]$/.test(gid || '')); };
+
   function renderNet() {
     const n = $('#net');
     const q = Store.pendingCount();
@@ -49,7 +55,7 @@
   /* ---------------- 首頁 ---------------- */
   function viewHome() {
     app.innerHTML = `
-      <section class="hero"><h1>${esc(SITE.hello)}</h1></section>
+      <section class="hero"><h1>${zyMode() === 'off' ? esc(SITE.hello) : R.zyText(SITE.hello)}</h1></section>
       <div class="grades">${GRADES.map(g => `
         <a class="grade ${g.ready ? '' : 'soon'}" ${g.ready ? `href="#/g/${g.id}"` : ''}>
           <span class="gname">${g.name}</span><span class="gfull">${g.full}</span>
@@ -134,6 +140,7 @@
   }
 
   function showQuestion() {
+    R.zy.on = zyFor(session && session.gid);
     const s = session, item = s.list[s.i], u = item.u;
     // 有多組數字的題目：每次隨機挑一組
     if (item.q.variants && !item.vq) { const k = Math.floor(Math.random() * item.q.variants.length); item.vq = { ...item.q, ...item.q.variants[k], vi: k }; }
@@ -162,8 +169,8 @@
     fb.classList.remove('hidden');
     fb.className = 'feedback ' + (r.correct ? 'ok' : 'no');
     fb.innerHTML = r.correct
-      ? `<div class="big-mark">⭕</div><div>答對了！${r.note ? '<br><small>' + esc(r.note) + '</small>' : ''}</div>`
-      : `<div class="big-mark">✖️</div><div>再想想看喔！<br>正確答案：<span class="ans">${r.answerHtml}</span></div>`;
+      ? `<div class="big-mark">⭕</div><div>${Z('答對了！')}${r.note ? '<br><small>' + esc(r.note) + '</small>' : ''}</div>`
+      : `<div class="big-mark">✖️</div><div>${Z('再想想看喔！')}<br>${Z('正確答案：')}<span class="ans">${r.answerHtml}</span></div>`;
     R.beep(r.correct);
     s.results[s.i] = r.correct;
     const btn = $('#check');
@@ -189,7 +196,7 @@
       <div class="card summary">
         <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
         <h1>答對 ${n} / ${t} 題</h1>
-        <p>${stars === 3 ? '全部答對，好厲害！' : stars >= 2 ? '很棒喔！再加油一點點！' : '沒關係，多練習就會越來越好！'}</p>
+        <p>${Z(stars === 3 ? '全部答對，好厲害！' : stars >= 2 ? '很棒喔！再加油一點點！' : '沒關係，多練習就會越來越好！')}</p>
         <p class="hint">${left ? `這個範圍還有 ${left} 題沒寫過，「再練一回」會先出這些題。` : '這個範圍的題目都寫過了，再練會先出答錯的，再出比較久沒寫的。'}</p>
         ${wrongs.length ? `<div class="wrong-list"><b>要再練習的題目：</b>${wrongs.map(x => `<div class="wq">${rich((x.vq || x.q).q)}</div>`).join('')}</div>` : ''}
         <div class="row">
@@ -205,11 +212,11 @@
   function tf(q, el, changed) {
     let v = null;
     el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
-      <div class="opts tf"><button class="opt" data-v="1">⭕ 對</button><button class="opt" data-v="0">❌ 錯</button></div>`;
+      <div class="opts tf"><button class="opt" data-v="1">⭕ ${Z('對')}</button><button class="opt" data-v="0">❌ ${Z('錯')}</button></div>`;
     $$('.opt', el).forEach(b => b.onclick = () => { v = b.dataset.v === '1'; $$('.opt', el).forEach(x => x.classList.toggle('sel', x === b)); changed(); });
     return {
       ready: () => v !== null,
-      grade: () => ({ correct: v === q.a, given: v ? '⭕' : '❌', answerHtml: q.a ? '⭕ 對' : '❌ 錯' }),
+      grade: () => ({ correct: v === q.a, given: v ? '⭕' : '❌', answerHtml: q.a ? '⭕ ' + Z('對') : '❌ ' + Z('錯') }),
       lock: () => $$('.opt', el).forEach(b => b.disabled = true),
     };
   }
@@ -228,7 +235,7 @@
     const vals = q.a.map(() => '');
     const learn = [];
     el.innerHTML = `<div class="qtext ${q.big ? 'bigtext' : ''}">${rich(q.q, i => `<button class="blank" data-b="${i}">?</button>`)}</div>
-      <p class="hint">點一下 <span class="blank demo">?</span> 寫答案</p>`;
+      <p class="hint">${Z('點一下')} <span class="blank demo">?</span> ${Z('寫答案')}</p>`;
     let locked = false;
     $$('.blank[data-b]', el).forEach(b => b.onclick = () => {
       if (locked) return;
@@ -248,7 +255,7 @@
     const links = q.left.map(() => null); // left i -> right original index
     let sel = null, locked = false;
     el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
-      <p class="hint">先點左邊，再點右邊，就會連起來。點一下連好的可以取消。</p>
+      <p class="hint">${Z('先點左邊，再點右邊，就會連起來。點一下連好的可以取消。')}</p>
       <div class="match" id="match"><svg class="lines"></svg>
         <div class="mcol">${q.left.map((t, i) => `<button class="mitem" data-s="L" data-i="${i}">${rich(t)}<i class="dot r"></i></button>`).join('')}</div>
         <div class="mcol">${order.map(i => `<button class="mitem" data-s="R" data-i="${i}"><i class="dot l"></i>${rich(q.right[i])}</button>`).join('')}</div>
@@ -299,7 +306,7 @@
     let seq = [], locked = false;
     el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
       <div class="opts order">${q.items.map((t, i) => `<button class="opt" data-i="${i}"><span class="badge"></span>${rich(t)}</button>`).join('')}</div>
-      <p class="hint">點錯了？再點一次就可以取消。</p>`;
+      <p class="hint">${Z('點錯了？再點一次就可以取消。')}</p>`;
     const paint = () => $$('.opt', el).forEach(b => { const k = seq.indexOf(+b.dataset.i); b.classList.toggle('sel', k >= 0); $('.badge', b).textContent = k >= 0 ? k + 1 : ''; });
     $$('.opt', el).forEach(b => b.onclick = () => {
       if (locked) return;
@@ -316,10 +323,10 @@
   function write(q, el, changed) {
     let ans = '', seen = '', locked = false;
     el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
-      <div class="wlabel">算式：<span class="seen">電腦看到：<b id="fseen">（還沒寫）</b></span></div>
+      <div class="wlabel"><span>${Z('算式：')}</span><span class="seen">電腦看到：<b id="fseen">（還沒寫）</b></span></div>
       <canvas class="hand formula" id="fcv"></canvas>
       <div class="pad-tools small"><button class="btn" id="fundo">↩️ 擦一筆</button><button class="btn" id="fclr">🧽 全部擦</button></div>
-      <div class="wans">答：<button class="blank" id="ablank">?</button> ${esc(q.unit || '')}</div>`;
+      <div class="wans">${Z('答：')}<button class="blank" id="ablank">?</button> ${Z(q.unit || '')}</div>`;
     const hc = new R.HandCanvas($('#fcv', el), {
       onChange: () => {
         seen = hc.isEmpty() ? '' : HandRec.recognize(hc.strokes, '0123456789+-=').text;
@@ -511,6 +518,7 @@
         ${Store.localOnly ? `<p>紀錄位置：📱 這台裝置的瀏覽器（換裝置、換瀏覽器或清除瀏覽資料就會不見）</p>` : `<p>紀錄位置：${Store.online ? '🟢 NAS（所有裝置共用）' : '🟠 ' + esc(Store.reason)}　${Store.pendingCount() ? `這台還有 ${Store.pendingCount()} 筆待上傳` : ''}
         <button class="btn" id="resync">🔄 重新同步</button></p>`}
         <p><button class="btn mini" id="parentHelp">📖 家長區怎麼用？紀錄存在哪？</button></p>
+        <p class="zyset">題目注音：${[['auto', '自動（一、二年級有）'], ['on', '一律顯示'], ['off', '一律不顯示']].map(([k, t]) => `<button class="btn mini ${zyMode() === k ? 'primary' : ''}" data-zy="${k}">${t}</button>`).join(' ')}</p>
         <p>共作答 ${atts.length} 次。手寫算式需要家長確認的有 <b>${pendingN}</b> 題。</p>
         <table class="stat"><tr><th>冊</th><th>單元</th><th>作答次數</th><th>正確率</th><th></th></tr>${table}</table>
         <p><button class="btn danger del" data-all="1">🗑 清除全部作答紀錄</button></p>
@@ -538,6 +546,7 @@
         </div>`;
       }).join('') || '<p class="msg">還沒有紀錄</p>'}</div>`;
     $('#parentHelp').onclick = () => Help.open('parent');
+    $$('[data-zy]').forEach(b => b.onclick = () => { try { localStorage.setItem(ZY_KEY, b.dataset.zy); } catch (e) { } toast('已設定，這台裝置之後都會照這個設定'); viewParent(); });
     if ($('#resync')) $('#resync').onclick = async () => { await Store.sync(); viewParent(); };
     $$('.filters .btn').forEach(b => b.onclick = () => { parentFilter = b.dataset.f; viewParent(); });
     $$('.rbtns .btn[data-aid]').forEach(b => b.onclick = async () => { await Store.review(b.dataset.aid, b.dataset.c === '1'); viewParent(); });
@@ -564,6 +573,7 @@
     if (!pad.classList.contains('hidden')) closePad();
     const h = location.hash.replace(/^#\/?/, '').split('/');
     if (h[0] !== 'parent') parentOK = false;
+    R.zy.on = false;
     window.scrollTo(0, 0);
     if (h[0] === 'g') return viewGrade(h[1]);
     if (h[0] === 'play') return viewPlay(h[1], h[2], h[3] || 'new');
