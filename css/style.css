@@ -115,7 +115,9 @@ svg.clock, svg.shape, svg.bar, svg.tens, svg.measure { vertical-align: middle; m
 .dot { position: absolute; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: var(--blue); }
 .dot.r { right: -9px; } .dot.l { left: -9px; }
 
-canvas.hand { display: block; width: 100%; background: #fff; border: 3px solid #cfe0f7; border-radius: 16px; touch-action: none; cursor: crosshair; }
+canvas.hand { display: block; width: 100%; background: #fff; border: 3px solid #cfe0f7; border-radius: 16px; touch-action: none;
+  /* 自己畫的十字游標：深色線加白邊，在任何背景都看得到（Windows 內建 crosshair 是反色游標，有時會變白看不見） */
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2232%22%20height%3D%2232%22%3E%3Cg%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M16%203v10M16%2019v10M3%2016h10M19%2016h10%22%20stroke%3D%22%23fff%22%20stroke-width%3D%225%22/%3E%3Cpath%20d%3D%22M16%203v10M16%2019v10M3%2016h10M19%2016h10%22%20stroke%3D%22%231d3557%22%20stroke-width%3D%222.2%22/%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%222%22%20fill%3D%22%23e63946%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221%22/%3E%3C/g%3E%3C/svg%3E") 16 16, crosshair; }
 canvas.hand.formula { height: 180px; }
 canvas.hand.big { height: min(42vh, 340px); }
 .wlabel { font-size: 22px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; }

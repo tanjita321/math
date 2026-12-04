@@ -7,7 +7,6 @@
   const ROUND = 10;
   const TYPE_NAME = { tf: '是非題', choice: '選擇題', fill: '填空題', match: '連連看', order: '排順序', write: '手寫算式' };
   const banks = {};
-  const touchFirst = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 
   function deviceName() {
     const ua = navigator.userAgent;
@@ -383,7 +382,7 @@
     if (!padHC) padHC = new R.HandCanvas($('#padCanvas'), { lineWidth: 7, onChange: padRecognize });
     padHC.clear(); padUsedHand = null;
     keysBuf = opts.initial || ''; $('#keysShow').innerHTML = keysBuf || '&nbsp;';
-    setPadMode(touchFirst ? 'hand' : 'keys');
+    setPadMode('hand'); // 預設手寫；可按「改用數字鍵盤」，或直接按鍵盤數字也會切過去
   }
   function padRecognize() {
     if (!padHC || padHC.isEmpty()) { padSeen = ''; $('#padSeen').textContent = '？'; return; }
