@@ -100,10 +100,10 @@ svg.clock, svg.shape, svg.bar, svg.tens, svg.measure { vertical-align: middle; m
 
 .match { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 0 min(18vw, 140px); }
 .match svg.lines { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.match line { stroke: var(--blue); stroke-width: 5; stroke-linecap: round; }
-.match line.ok { stroke: var(--ok); }
-.match line.no { stroke: var(--no); }
-.match line.fix { stroke: var(--ok); stroke-dasharray: 8 8; stroke-width: 3; }
+.match svg.lines line { stroke: var(--blue); stroke-width: 5; stroke-linecap: round; }
+.match svg.lines line.ok { stroke: var(--ok); }
+.match svg.lines line.no { stroke: var(--no); }
+.match svg.lines line.fix { stroke: var(--ok); stroke-dasharray: 8 8; stroke-width: 3; }
 .mcol { display: flex; flex-direction: column; gap: 12px; }
 .mitem { position: relative; min-height: 72px; border-radius: 14px; border: 3px solid var(--line); background: #fff; font: inherit; font-size: 24px; color: var(--ink); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; padding: 6px; cursor: pointer; }
 .mitem .pics { margin: 0; }
@@ -172,6 +172,8 @@ table.stat th, table.stat td { border-bottom: 1px solid var(--line); padding: 4p
 .rq { font-size: 18px; }
 .rq .pic { font-size: 20px; }
 .rq svg { max-height: 80px; width: auto; }
+.mpairs { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; font-weight: 400; }
+.mpair svg { max-height: 60px; width: auto; vertical-align: middle; }
 .rimg { display: block; max-width: 100%; max-height: 200px; border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; }
 .rbtns { display: flex; gap: 8px; margin-top: 6px; }
 .rbtns .btn { min-height: 38px; font-size: 15px; }

@@ -4,3 +4,4 @@ records/*
 # 家用版專屬設定與說明（含孩子名字），只放 NAS
 js/site-local.js
 設定說明.md
+__pycache__/

@@ -161,8 +161,14 @@
   function showQuestion() {
     R.zy.on = zyFor(session && session.gid);
     const s = session, item = s.list[s.i], u = item.u;
-    // 有多組數字的題目：每次隨機挑一組
-    if (item.q.variants && !item.vq) { const k = Math.floor(Math.random() * item.q.variants.length); item.vq = { ...item.q, ...item.q.variants[k], vi: k }; }
+    // 題目的數字每次隨機挑一組（題庫裡每題準備了很多組 variants），盡量不和上次寫的那組一樣
+    if (item.q.variants && !item.vq) {
+      const n = item.q.variants.length, last = (Store.latestByQ()[item.q.id] || {}).last;
+      const prev = last && last.qtext;
+      let k = Math.floor(Math.random() * n);
+      for (let t = 0; t < 5 && n > 1 && prev && item.q.variants[k].q === prev; t++) k = Math.floor(Math.random() * n);
+      item.vq = { ...item.q, ...item.q.variants[k], vi: k };
+    }
     const q = item.vq || item.q;
     if (s.ctrl && s.ctrl.destroy) s.ctrl.destroy();
     app.innerHTML = `
@@ -200,7 +206,14 @@
     Store.addAttempt({
       aid: uid(), qid: q.id, grade: s.gid, unit: u.id, type: q.type, ts: Date.now(), device: deviceName(),
       correct: r.correct, given: r.given, ...(r.extra || {}),
-      ...(q.vi !== undefined ? { vi: q.vi, qtext: q.q, ...(q.type === 'choice' ? { opts: q.opts } : {}) } : {}),
+      // 記下這次實際出的題目內容（數字每次不一樣），家長區才看得到當次的題目
+      ...(q.vi !== undefined ? {
+        vi: q.vi, qtext: q.q,
+        ...(q.type === 'choice' ? { opts: q.opts } : {}),
+        ...(q.type === 'match' ? { left: q.left, right: q.right } : {}),
+        ...(q.type === 'order' ? { items: q.items } : {}),
+        ...(['fill', 'write', 'draw', 'ring', 'tf'].includes(q.type) ? { ans: q.a } : {}),
+      } : {}),
     });
   }
 
@@ -768,10 +781,14 @@
         let given = esc(a.given);
         const opts = a.opts || (info && info.q.opts);
         if (info && info.q.type === 'choice' && opts && a.given !== undefined && opts[a.given] !== undefined) given = rich(opts[a.given]);
+        if (a.type === 'match' && a.left && a.right) {
+          const lk = String(a.given || '').split(',');
+          given = '<span class="mpairs">' + a.left.map((l, i) => `<span class="mpair">${rich(l)} → ${lk[i] !== '' && a.right[+lk[i]] !== undefined ? rich(a.right[+lk[i]]) : '？'} ${+lk[i] === i ? '✔' : '✘'}</span>`).join('') + '</span>';
+        }
         return `<div class="rec ${a.correct ? 'ok' : 'no'}">
           <div class="rmeta">${fmt(a.ts)}・${esc(a.device || '')}・${info ? esc(info.u.title) : ''}・${TYPE_NAME[a.type] || ''}</div>
           <div class="rq">${qtext}</div>
-          <div class="rg">${esc(SITE.kid)}的答案：<b>${given}</b> ${a.correct ? '⭕' : '❌'}
+          <div class="rg">${esc(SITE.kid)}的答案：<b>${given}</b> ${a.correct ? '⭕' : '❌'}${!a.correct && a.ans !== undefined && a.type !== 'tf' ? `（正確答案：${esc([].concat(a.ans).join('、'))}）` : ''}
             ${a.formula !== undefined ? `<br>電腦讀到的算式：<b>${esc(a.formula || '（讀不出來）')}</b> ${a.fok === true ? '✔' : '⚠️'}` : ''}
             ${a.type === 'draw' ? `<br>電腦數到的 ○：<b>${esc(a.dcount)} 個</b>${a.dcross ? `，劃掉 ${esc(a.dcross)} 個` : ''}` : ''}
             ${a.type === 'ring' ? `<br>電腦看到的圈：<b>${esc(a.rings)}</b>（每圈圈住幾個）` : ''}
