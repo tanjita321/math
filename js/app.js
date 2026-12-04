@@ -324,6 +324,8 @@
   }
   function write(q, el, changed) {
     let ans = '', seen = '', locked = false;
+    // 加減題只認 + -，避免把歪掉的 + 認成 ×；乘除題才加上 × ÷
+    const fchars = '0123456789+-=' + (/[×÷]/.test(q.op || '') ? '×÷' : '');
     el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
       <div class="wlabel"><span>${Z('算式：')}</span><span class="seen">電腦看到：<b id="fseen">（還沒寫）</b></span></div>
       <canvas class="hand formula" id="fcv"></canvas>
@@ -331,7 +333,7 @@
       <div class="wans">${Z('答：')}<button class="blank" id="ablank">?</button> ${Z(q.unit || '')}</div>`;
     const hc = new R.HandCanvas($('#fcv', el), {
       onChange: () => {
-        seen = hc.isEmpty() ? '' : HandRec.recognize(hc.strokes, '0123456789+-=').text;
+        seen = hc.isEmpty() ? '' : HandRec.recognize(hc.strokes, fchars).text;
         $('#fseen', el).textContent = seen || '（還沒寫）';
         changed();
       },
@@ -341,10 +343,10 @@
     const blank = $('#ablank', el);
     blank.onclick = () => { if (!locked) openPad({ title: '答案是多少？', initial: ans }, v => { ans = v; blank.textContent = v || '?'; blank.classList.toggle('filled', !!v); changed(); }); };
     function checkFormula() {
-      const m = seen.match(/^(\d+)([+-])(\d+)=(\d+)$/);
+      const m = seen.match(/^(\d+)([+\-×÷])(\d+)=(\d+)$/);
       if (!m) return null;
       const a = +m[1], b = +m[3], r = +m[4];
-      const v = m[2] === '+' ? a + b : a - b;
+      const v = { '+': a + b, '-': a - b, '×': a * b, '÷': a / b }[m[2]];
       return (!q.op || q.op === m[2]) && v === q.a && r === q.a;
     }
     return {
@@ -432,7 +434,7 @@
 
   /* ---------------- 教電腦認字 ---------------- */
   function viewTrain() {
-    const chars = '0123456789+-='.split('');
+    const chars = '0123456789+-×÷='.split('');
     let cur = 0;
     R.zy.on = zyMode() !== 'off';
     app.innerHTML = `
@@ -452,7 +454,7 @@
       </div>
       <p><button class="btn danger" id="treset">清除所有筆跡樣本</button></p>`;
     const hc = new R.HandCanvas($('#tcv'), { lineWidth: 7 });
-    const hc2 = new R.HandCanvas($('#tcv2'), { onChange: () => { $('#tseen').textContent = hc2.isEmpty() ? '？' : (HandRec.recognize(hc2.strokes, '0123456789+-=').text || '？'); } });
+    const hc2 = new R.HandCanvas($('#tcv2'), { onChange: () => { $('#tseen').textContent = hc2.isEmpty() ? '？' : (HandRec.recognize(hc2.strokes, '0123456789+-×÷=').text || '？'); } });
     function paint() {
       const t = Store.data.templates || {};
       $('#tchars').innerHTML = chars.map((c, i) => `<button class="tc ${i === cur ? 'cur' : ''} ${(t[c] || []).length >= 3 ? 'done' : ''}" data-i="${i}">${c}<small>${(t[c] || []).length}</small></button>`).join('');

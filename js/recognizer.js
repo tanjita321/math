@@ -1,5 +1,5 @@
 /* 手寫辨識：$P 點雲辨識法（Vatavu, Anthony & Wobbrock 2012）
- * 辨識 0-9 與 + - = 。內建一組標準字形，另外會加入孩子自己的筆跡樣本（教電腦認字），
+ * 辨識 0-9 與 + - × ÷ = 。內建一組標準字形，另外會加入孩子自己的筆跡樣本（教電腦認字），
  * 樣本越多越準。全部在平板上計算，不需要網路。
  */
 (function () {
@@ -111,6 +111,10 @@
     '+': [[[[50, 15], [50, 85]], [[15, 50], [85, 50]]], [[[15, 50], [85, 50]], [[50, 15], [50, 85]]]],
     '-': [[[[10, 50], [90, 50]]], [[[10, 52], [90, 48]]]],
     '=': [[[[15, 35], [85, 35]], [[15, 65], [85, 65]]], [[[15, 40], [85, 38]], [[15, 62], [85, 64]]]],
+    '×': [[[[20, 20], [80, 80]], [[80, 20], [20, 80]]], [[[80, 20], [20, 80]], [[20, 20], [80, 80]]],
+          [[[25, 15], [75, 85]], [[75, 15], [25, 85]]]],
+    // ÷ 的兩個點在點雲裡幾乎沒有長度，主要靠下面 divideSign() 判斷；這組字形是給把點畫成短線的寫法
+    '÷': [[[[45, 15], [55, 15]], [[10, 50], [90, 50]], [[45, 85], [55, 85]]]],
   };
   const DEFAULTS = [];
   for (const [name, variants] of Object.entries(RAW)) {
@@ -166,6 +170,61 @@
     return { ch: best, score: bestD };
   }
 
+  // ---- 符號的幾何判斷（比點雲穩定，尤其是 × 和 +、÷ 和 -）----
+  function info(s) {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, len = 0;
+    s.forEach((p, i) => {
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+      if (i) len += dist(s[i - 1], p);
+    });
+    const a = s[0], b = s[s.length - 1];
+    const chord = dist(a, b);
+    let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+    ang = ((ang % 180) + 180) % 180; // 0~180，跟筆畫方向無關
+    return { a, b, len, chord, ang, w: maxX - minX, h: maxY - minY, size: Math.max(maxX - minX, maxY - minY), cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, minX, maxX };
+  }
+  // 兩條線段的交點分別落在各自的第幾成（0~1），不相交回傳 null
+  function crossAt(p, q) {
+    const rx = p.b.x - p.a.x, ry = p.b.y - p.a.y, sx = q.b.x - q.a.x, sy = q.b.y - q.a.y;
+    const den = rx * sy - ry * sx;
+    if (Math.abs(den) < 1e-9) return null;
+    const t = ((q.a.x - p.a.x) * sy - (q.a.y - p.a.y) * sx) / den;
+    const u = ((q.a.x - p.a.x) * ry - (q.a.y - p.a.y) * rx) / den;
+    return { t, u };
+  }
+  // 兩筆直線交叉：回傳 '+' 或 '×'；不像就回傳 null
+  function crossSign(strokes) {
+    if (strokes.length !== 2) return null;
+    const [p, q] = strokes.map(info);
+    const straight = x => x.len > 0 && x.chord / x.len > 0.8;
+    if (!straight(p) || !straight(q)) return null;
+    if (Math.min(p.chord, q.chord) < Math.max(p.chord, q.chord) * 0.35) return null;
+    const c = crossAt(p, q);
+    if (!c || c.t < 0.12 || c.t > 0.88 || c.u < 0.12 || c.u > 0.88) return null;
+    let diff = Math.abs(p.ang - q.ang); diff = Math.min(diff, 180 - diff);
+    if (diff < 50) return null;
+    const dev = (a, targets) => Math.min(...targets.map(t => { const d = Math.abs(a - t); return Math.min(d, 180 - d); }));
+    const axis = dev(p.ang, [0, 90]) + dev(q.ang, [0, 90]);
+    const diag = dev(p.ang, [45, 135]) + dev(q.ang, [45, 135]);
+    return diag < axis ? '×' : '+';
+  }
+  // 一條橫線 + 上下各一個點：÷
+  function divideSign(strokes) {
+    if (strokes.length !== 3) return null;
+    const ii = strokes.map(info);
+    const k = ii.reduce((m, x, i) => (x.w > ii[m].w ? i : m), 0);
+    const line = ii[k], dots = ii.filter((_, i) => i !== k);
+    if (!(line.w > 0 && line.h < line.w * 0.35)) return null;
+    const ly = (line.a.y + line.b.y) / 2;
+    const margin = line.w * 0.15;
+    for (const d of dots) {
+      if (d.size > line.w * 0.45) return null;
+      if (d.cx < line.minX - margin || d.cx > line.maxX + margin) return null;
+    }
+    const up = dots.filter(d => d.cy < ly).length;
+    return up === 1 ? '÷' : null;
+  }
+
   // 辨識整串：回傳文字（例如 "12" 或 "3+4=7"）
   function recognize(strokes, charset = '0123456789') {
     const groups = segment(strokes);
@@ -180,8 +239,19 @@
         const flat = g.strokes.every(s => { const ys = s.map(p => p.y), xs = s.map(p => p.x); return (Math.max(...ys) - Math.min(...ys)) < (Math.max(...xs) - Math.min(...xs)) * 0.4; });
         if (flat) { text += '='; continue; }
       }
+      if (charset.includes('÷')) {
+        const d = divideSign(g.strokes);
+        if (d) { text += d; continue; }
+      }
+      if (charset.includes('×')) {
+        const c = crossSign(g.strokes);
+        if (c && charset.includes(c)) { text += c; continue; }
+      }
       let cs = charset;
       if (charset.includes('-') && !(g.strokes.length === 1 && h < w * 0.35)) cs = cs.replace('-', '');
+      // × 至少兩筆、÷ 至少三筆，避免把一筆寫完的數字認成符號
+      if (g.strokes.length < 2) cs = cs.replace('×', '');
+      if (g.strokes.length < 3) cs = cs.replace('÷', '');
       const r = classify(g.strokes, cs);
       if (r.ch) text += r.ch;
     }

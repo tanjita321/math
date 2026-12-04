@@ -14,8 +14,8 @@
     return `
       <h3>五步驟開始練習</h3>
       <div class="hp-big">✏️ <b>第一次使用，請先「教電腦認識我的字」！</b>每個孩子寫字的樣子都不一樣，先讓電腦看過孩子的筆跡，手寫答案和算式才會認得準，不會明明寫對卻被判錯。</div>
-      ${step(1, '先教電腦認字（約 5 分鐘）', '首頁點「✏️ 教電腦認識我的字」。0～9、＋、－、＝ 每個字寫 3 次，寫好一個按「💾 記住」。寫滿 3 次的字外框會變綠色，全部變綠就完成了。')}
-      ${shot(`<div class="hp-tchars">${'0123456789+-='.split('').map((c, i) => `<span class="${i < 4 ? 'done' : i === 4 ? 'cur' : ''}">${c}<small>${i < 4 ? 3 : i === 4 ? 1 : 0}</small></span>`).join('')}</div>
+      ${step(1, '先教電腦認字（約 5 分鐘）', '首頁點「✏️ 教電腦認識我的字」。0～9、＋、－、×、÷、＝ 每個字寫 3 次，寫好一個按「💾 記住」。寫滿 3 次的字外框會變綠色，全部變綠就完成了。')}
+      ${shot(`<div class="hp-tchars">${'0123456789+-×÷='.split('').map((c, i) => `<span class="${i < 4 ? 'done' : i === 4 ? 'cur' : ''}">${c}<small>${i < 4 ? 3 : i === 4 ? 1 : 0}</small></span>`).join('')}</div>
         <div class="hp-padmini"><div class="hp-row" style="margin:0 0 6px">請寫：<b style="font-size:24px">4</b></div><div class="hp-canvas">4</div><div class="hp-row"><span class="hp-btn">🧽 擦掉</span><span class="hp-btn pri">💾 記住</span></div></div>`, '下面還有「試試看」可以隨便寫，看電腦認不認得。之後孩子作答時改用按鍵修正，電腦也會自動再學')}
       ${step(2, '選一冊', '首頁點「一上」或「一下」。灰色、寫著「準備中」的還沒有題目。')}
       ${shot(`<div class="hp-grades"><span class="hp-grade on"><b>一上</b><small>一年級上學期</small></span><span class="hp-grade on"><b>一下</b><small>一年級下學期</small></span><span class="hp-grade"><i>準備中</i><b>二上</b><small>二年級上學期</small></span></div>`)}
@@ -124,7 +124,7 @@
       ${isLocal() ? '<div class="hp-tip">🍎 iPad 從主畫面圖示打開，紀錄不會因為 7 天沒用被 Safari 清掉。之後請都從這個圖示進來，紀錄才會在同一個地方。</div>' : ''}
       <h3>其他小技巧</h3>
       <ul class="hp-list">
-        <li>✏️ <b>教電腦認字</b>：0～9、＋、－、＝ 每個寫 3 次。孩子作答時改用按鍵修正，電腦也會自動學起來。</li>
+        <li>✏️ <b>教電腦認字</b>：0～9、＋、－、×、÷、＝ 每個寫 3 次。孩子作答時改用按鍵修正，電腦也會自動學起來。</li>
         <li>🔁 單元的「錯題重練」只出最近一次答錯的題目，練對了就會從錯題裡消失。</li>
         <li>🎲 應用題的數字每次會換一組，同一題可以重複練。</li>
         <li>ㄅ <b>注音</b>：一、二年級的題目會自動加上注音（國字右邊直排，和課本一樣）。到家長區可以改成「一律顯示」或「一律不顯示」，設定只對這台裝置有效。</li>
