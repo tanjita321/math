@@ -5,7 +5,7 @@
   const { esc, rich } = R;
   const app = $('#app');
   const ROUND = 10;
-  const TYPE_NAME = { tf: '是非題', choice: '選擇題', fill: '填空題', match: '連連看', order: '排順序', write: '手寫算式' };
+  const TYPE_NAME = { tf: '是非題', choice: '選擇題', fill: '填空題', match: '連連看', order: '排順序', write: '手寫算式', draw: '畫圖算算看', ring: '十個一圈' };
   const banks = {};
 
   function deviceName() {
@@ -108,11 +108,29 @@
     let pool = [];
     bank.units.forEach(u => { if (unitId === 'all' || u.id === unitId) u.questions.forEach(q => pool.push({ q, u })); });
     if (mode === 'wrong') return shuffle(pool.filter(x => L[x.q.id] && !L[x.q.id].last.correct)).slice(0, ROUND);
-    if (mode === 'mix') return shuffle(pool).slice(0, ROUND);
+    const u = bank.units.find(x => x.id === unitId);
+    const mix = (u && u.mix) || MIX_DEFAULT;
+    if (mode === 'mix') return byMix(shuffle(pool), mix, ROUND);
     const fresh = shuffle(pool.filter(x => !L[x.q.id]));
     const wrong = shuffle(pool.filter(x => L[x.q.id] && !L[x.q.id].last.correct));
     const old = pool.filter(x => L[x.q.id] && L[x.q.id].last.correct).sort((a, b) => L[a.q.id].last.ts - L[b.q.id].last.ts);
-    return fresh.concat(wrong, old).slice(0, ROUND);
+    return byMix(fresh.concat(wrong, old), mix, ROUND);
+  }
+  /* 題型比例：每個單元在題庫裡設定 mix（例如每 10 題 1 連連看、1 畫圖、2 是非…），
+     照比例抽題；某一種題型不夠時，用其他題型補滿。cands 已照「沒寫過 → 答錯過 → 很久沒寫」排好。 */
+  const CAT = { match: 'match', draw: 'draw', ring: 'draw', tf: 'tf', choice: 'choice', order: 'choice', fill: 'fill', write: 'write' };
+  const MIX_DEFAULT = { match: 1, draw: 1, tf: 2, choice: 2, fill: 2, write: 2 };
+  function byMix(cands, mix, n) {
+    const total = Object.values(mix).reduce((a, b) => a + b, 0) || 1;
+    const quota = {}, rem = [];
+    let used = 0;
+    for (const k in mix) { const x = mix[k] * n / total; quota[k] = Math.floor(x); used += quota[k]; rem.push([x - quota[k] + Math.random() * 1e-6, k]); }
+    rem.sort((a, b) => b[0] - a[0]);
+    for (let i = 0; used < n && i < rem.length; i++, used++) quota[rem[i][1]]++;
+    const pick = [], left = [];
+    for (const c of cands) { const k = CAT[c.q.type]; if (quota[k] > 0) { quota[k]--; pick.push(c); } else left.push(c); }
+    while (pick.length < n && left.length) pick.push(left.shift());
+    return shuffle(pick);
   }
 
   let session = null;
@@ -364,7 +382,219 @@
       destroy: () => hc.destroy(),
     };
   }
-  const TYPES = { tf, choice, fill, match, order, write };
+  /* ---------- 畫圖題共用：寫算式、填空格 ---------- */
+  function formulaPart(q, host, changed, isLocked) {
+    let seen = '';
+    const fchars = '0123456789+-=' + (/[×÷]/.test(q.op || '') ? '×÷' : '');
+    host.innerHTML = `<div class="wlabel"><span>${Z('算式：')}</span><span class="seen">電腦看到：<b class="fseen">（還沒寫）</b></span></div>
+      <canvas class="hand formula"></canvas>
+      <div class="pad-tools small"><button class="btn fundo">${Z('↩️ 擦一筆')}</button><button class="btn fclr">${Z('🧽 全部擦')}</button></div>`;
+    const hc = new R.HandCanvas($('canvas', host), {
+      onChange: () => {
+        seen = hc.isEmpty() ? '' : HandRec.recognize(hc.strokes, fchars).text;
+        $('.fseen', host).textContent = seen || '（還沒寫）';
+        changed();
+      },
+    });
+    $('.fundo', host).onclick = () => !isLocked() && hc.undo();
+    $('.fclr', host).onclick = () => !isLocked() && hc.clear();
+    return {
+      hc,
+      seen: () => seen,
+      check() {
+        const m = seen.match(/^(\d+)([+\-×÷])(\d+)=(\d+)$/);
+        if (!m) return null;
+        const a = +m[1], b = +m[3], r = +m[4];
+        const v = { '+': a + b, '-': a - b, '×': a * b, '÷': a / b }[m[2]];
+        return (!q.op || q.op === m[2]) && v === q.a && r === q.a;
+      },
+    };
+  }
+  function blanksIn(host, answers, changed, isLocked) {
+    const vals = answers.map(() => '');
+    $$('.blank[data-b]', host).forEach(b => b.onclick = () => {
+      if (isLocked()) return;
+      const i = +b.dataset.b;
+      openPad({ title: '寫下答案', initial: vals[i] }, v => { vals[i] = v; b.textContent = v || '?'; b.classList.toggle('filled', !!v); changed(); });
+    });
+    return {
+      vals,
+      ready: () => vals.every(v => v !== ''),
+      ok: () => vals.every((v, i) => +v === answers[i]),
+      lock: () => $$('.blank[data-b]', host).forEach((b, i) => b.classList.add(+vals[i] === answers[i] ? 'right' : 'wrong')),
+    };
+  }
+
+  /* ---------- 認圖：一筆畫的大小、○、圈起來 ---------- */
+  function sInfo(s) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, L = 0;
+    s.forEach((p, i) => { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); if (i) L += Math.hypot(p.x - s[i - 1].x, p.y - s[i - 1].y); });
+    const a = s[0], b = s[s.length - 1];
+    return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, L, gap: Math.hypot(a.x - b.x, a.y - b.y) };
+  }
+  // 一筆畫是不是 ○：大致是圓的、頭尾接近、繞了大半圈
+  function isCircle(i) {
+    const big = Math.max(i.w, i.h), small = Math.min(i.w, i.h);
+    return big >= 10 && small >= 6 && big / small <= 3.5 && i.gap <= Math.max(0.45 * big, 8) && i.L >= 1.8 * big;
+  }
+  // 算畫了幾個 ○、劃掉幾個（重描同一個 ○ 只算一個）
+  function countCircles(strokes) {
+    const circles = [], lines = [];
+    for (const s of strokes) {
+      const i = sInfo(s);
+      if (isCircle(i)) {
+        const same = circles.find(c => Math.abs(c.cx - i.cx) < 0.35 * Math.min(c.w, i.w, c.h, i.h) + 3 && Math.abs(c.cy - i.cy) < 0.35 * Math.min(c.w, i.w, c.h, i.h) + 3 && Math.max(c.w, i.w) / Math.max(1, Math.min(c.w, i.w)) < 1.7);
+        if (!same) circles.push({ ...i, crossed: false });
+      } else if (i.L >= 8) lines.push(s);
+    }
+    for (const s of lines) {
+      for (let k = 0; k < s.length; k++) {
+        const a = s[Math.max(0, k - 1)], b = s[k], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2));
+        for (let t = 0; t <= n; t++) {
+          const x = a.x + (b.x - a.x) * t / n, y = a.y + (b.y - a.y) * t / n;
+          for (const c of circles) if (!c.crossed && x > c.x0 + c.w * 0.15 && x < c.x1 - c.w * 0.15 && y > c.y0 + c.h * 0.15 && y < c.y1 - c.h * 0.15) c.crossed = true;
+        }
+      }
+    }
+    return { circles, n: circles.length, x: circles.filter(c => c.crossed).length };
+  }
+  function inPoly(p, s) {
+    let inside = false;
+    for (let i = 0, j = s.length - 1; i < s.length; j = i++) {
+      const a = s[i], b = s[j];
+      if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  }
+  // 圈圈題：每一筆夠大、大致封閉的線算一圈，看圈住哪些圖
+  function findLoops(strokes, pts, cell) {
+    const loops = [];
+    for (const s of strokes) {
+      if (s.length < 5) continue;
+      const i = sInfo(s), big = Math.max(i.w, i.h);
+      if (big < cell * 0.9 || i.gap > Math.max(0.6 * big, cell * 1.2)) continue;
+      const inside = [];
+      pts.forEach((p, k) => { if (inPoly(p, s)) inside.push(k); });
+      if (inside.length) loops.push({ s, i, inside });
+    }
+    return loops;
+  }
+
+  /* ---------- 先畫○再列式 ---------- */
+  function draw(q, el, changed) {
+    let ans = '', locked = false, res = { n: 0, x: 0, circles: [] }, shown = false;
+    const hasAns = q.a !== undefined, d = q.draw;
+    el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
+      <div class="wlabel"><span>${Z('畫 ○：')}</span></div>
+      <p class="hint">${Z('一個 ○ 畫一筆' + (d.x ? '，劃掉用一條線' : '') + '。用滑鼠點一下也可以蓋一個 ○。')}</p>
+      <canvas class="hand drawpad" id="dcv"></canvas>
+      <div class="pad-tools small"><button class="btn" id="dundo">${Z('↩️ 擦一筆')}</button><button class="btn" id="dclr">${Z('🧽 全部擦')}</button></div>
+      <div id="fpart"></div>
+      ${hasAns ? `<div class="wans">${Z('答：')}<button class="blank" id="ablank">?</button> ${Z(q.unit || (q.op ? '' : '個'))}</div>` : ''}`;
+    const isLocked = () => locked;
+    const hc = new R.HandCanvas($('#dcv', el), {
+      guides: false, lineWidth: 4, tapStamp: 15,
+      decorate: (x) => {
+        for (const c of res.circles) {
+          x.fillStyle = c.crossed ? 'rgba(150,150,150,.25)' : 'rgba(52,168,83,.16)';
+          x.beginPath(); x.ellipse(c.cx, c.cy, c.w / 2, c.h / 2, 0, 0, 7); x.fill();
+        }
+        if (shown) {
+          x.font = 'bold 18px sans-serif'; x.fillStyle = res.n === d.n && res.x === d.x ? '#188038' : '#d93025';
+          x.fillText(`電腦數到 ${res.n} 個 ○` + (d.x || res.x ? `，劃掉 ${res.x} 個` : ''), 10, 24);
+        }
+      },
+      onChange: () => { res = countCircles(hc.strokes); hc.draw(); changed(); },
+    });
+    $('#dundo', el).onclick = () => !locked && hc.undo();
+    $('#dclr', el).onclick = () => !locked && hc.clear();
+    const fp = q.op ? formulaPart(q, $('#fpart', el), changed, isLocked) : null;
+    const blank = $('#ablank', el);
+    if (blank) blank.onclick = () => { if (!locked) openPad({ title: '答案是多少？', initial: ans }, v => { ans = v; blank.textContent = v || '?'; blank.classList.toggle('filled', !!v); changed(); }); };
+    return {
+      ready: () => !hc.isEmpty() && (!hasAns || ans !== '') && (!fp || !fp.hc.isEmpty()),
+      grade: () => {
+        res = countCircles(hc.strokes);
+        const drawOk = res.n === d.n && res.x === (d.x || 0);
+        const ansOk = !hasAns || +ans === q.a;
+        const f = fp ? fp.check() : true;
+        const notes = [`電腦數到 ${res.n} 個 ○` + (d.x || res.x ? `，劃掉 ${res.x} 個` : '') + (drawOk ? '，畫對了！' : '')];
+        if (fp) notes.push(f === true ? '算式也寫對了！' : '算式請爸爸媽媽看一下喔。');
+        const want = `要畫 ${d.n} 個 ○` + (d.x ? `，再劃掉 ${d.x} 個` : '');
+        return {
+          correct: drawOk && ansOk, given: hasAns ? ans : `${res.n} 個○`, note: notes.join(''),
+          answerHtml: `<span class="aline">${Z(want)}</span>` + (hasAns ? `<span class="aline">${Z('答：')}${q.a} ${esc(q.unit || '')}</span>` : '') + (!drawOk && ansOk ? `<span class="aline"><small>${esc(notes[0])}</small></span>` : ''),
+          extra: { dcount: res.n, dcross: res.x, img2: hc.toPNG(), pending: (!!fp && f !== true) || (!drawOk && ansOk), ...(fp ? { formula: fp.seen(), fok: f, img: fp.hc.toPNG() } : {}) },
+        };
+      },
+      lock: () => { locked = true; shown = true; hc.draw(); if (blank) blank.classList.add(+ans === q.a ? 'right' : 'wrong'); },
+      destroy: () => { hc.destroy(); fp && fp.hc.destroy(); },
+    };
+  }
+
+  /* ---------- 十個一圈 ---------- */
+  function seeded(str) { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
+  function ring(q, el, changed) {
+    const { e, n } = q.ring, tens = Math.floor(n / 10);
+    const cols = n > 20 ? 8 : 6, rows = Math.ceil(n * 1.3 / cols);
+    const rnd = seeded(q.id + ':' + n + ':' + e);
+    const cells = Array.from({ length: cols * rows }, (_, k) => k);
+    for (let k = cells.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [cells[k], cells[j]] = [cells[j], cells[k]]; }
+    const pos = cells.slice(0, n).sort((a, b) => a - b).map(k => ({ fx: ((k % cols) + 0.5 + (rnd() - 0.5) * 0.36) / cols, fy: (Math.floor(k / cols) + 0.5 + (rnd() - 0.5) * 0.3) / rows }));
+    let locked = false, loops = [], shown = false;
+    el.innerHTML = `<div class="qtext">${rich(q.q)}</div>
+      <div class="ringbox" id="rbox" style="aspect-ratio:${cols} / ${(rows * 1.0).toFixed(2)}">
+        <div class="ritems">${pos.map(p => `<span class="ritem" style="left:${(p.fx * 100).toFixed(2)}%;top:${(p.fy * 100).toFixed(2)}%">${esc(e)}</span>`).join('')}</div>
+        <canvas class="hand ringpad" id="rcv"></canvas>
+      </div>
+      <div class="pad-tools small"><button class="btn" id="rundo">${Z('↩️ 擦一筆')}</button><button class="btn" id="rclr">${Z('🧽 全部擦')}</button></div>
+      <div class="qtext">${rich(q.ask, i => `<button class="blank" data-b="${i}">?</button>`)}</div>`;
+    const box = $('#rbox', el), isLocked = () => locked;
+    const geo = () => { const w = box.clientWidth; return { w, cell: w / cols, pts: pos.map(p => ({ x: p.fx * w, y: p.fy * box.clientHeight })) }; };
+    const fit = () => box.style.setProperty('--rsz', Math.round(box.clientWidth / cols * 0.55) + 'px');
+    const calc = () => { const g = geo(); loops = findLoops(hc.strokes, g.pts, g.cell); };
+    const hc = new R.HandCanvas($('#rcv', el), {
+      guides: false, lineWidth: 4, scaleOnResize: true,
+      decorate: (x) => {
+        for (const L of loops) {
+          const ok = L.inside.length === 10;
+          x.fillStyle = shown ? (ok ? 'rgba(52,168,83,.18)' : 'rgba(217,48,37,.15)') : 'rgba(251,188,4,.18)';
+          x.beginPath(); L.s.forEach((p, k) => k ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.closePath(); x.fill();
+          if (shown) {
+            const bx = L.i.x0 + 4, by = L.i.y0 + 4;
+            x.fillStyle = ok ? '#188038' : '#d93025'; x.beginPath(); x.arc(bx + 13, by + 13, 14, 0, 7); x.fill();
+            x.fillStyle = '#fff'; x.font = 'bold 16px sans-serif'; x.textAlign = 'center'; x.fillText(L.inside.length, bx + 13, by + 19);
+          }
+        }
+      },
+      onChange: () => { calc(); hc.draw(); changed(); },
+    });
+    const ro = new ResizeObserver(() => { fit(); calc(); hc.draw(); }); ro.observe(box); fit();
+    $('#rundo', el).onclick = () => !locked && hc.undo();
+    $('#rclr', el).onclick = () => !locked && hc.clear();
+    const bl = blanksIn(el, q.a, changed, isLocked);
+    return {
+      ready: () => bl.ready() && !hc.isEmpty(),
+      grade: () => {
+        calc();
+        const seen = {}; let dup = false;
+        loops.forEach(L => L.inside.forEach(k => { if (seen[k]) dup = true; seen[k] = 1; }));
+        const good = loops.filter(L => L.inside.length === 10).length;
+        const ringOk = good === tens && loops.length === tens && !dup;
+        const counts = loops.map(L => L.inside.length);
+        const note = `電腦看到 ${loops.length} 圈` + (counts.length ? `（${counts.map(c => c + ' 個').join('、')}）` : '') + (ringOk ? '，圈對了！' : '');
+        const g = geo(), fs = Math.round(g.cell * 0.55);
+        return {
+          correct: ringOk && bl.ok(), given: bl.vals.join('、'), note,
+          answerHtml: `<span class="aline">${Z(`每 10 個圈一圈，要圈 ${tens} 圈。`)}</span><span class="aline">${rich(q.ask, i => `<b>${q.a[i]}</b>`)}</span>` + (!ringOk ? `<span class="aline"><small>${esc(note)}</small></span>` : ''),
+          extra: { rings: counts.join(',') || '0', pending: !ringOk && bl.ok(), img: hc.toPNG(x => { x.font = fs + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; g.pts.forEach(p => x.fillText(e, p.x, p.y)); }) },
+        };
+      },
+      lock: () => { locked = true; shown = true; calc(); hc.draw(); bl.lock(); },
+      destroy: () => { hc.destroy(); ro.disconnect(); },
+    };
+  }
+  const TYPES = { tf, choice, fill, match, order, write, draw, ring };
 
   /* ---------------- 手寫/按鍵輸入板 ---------------- */
   const pad = $('#pad');
@@ -523,14 +753,14 @@
         <button class="btn" id="resync">🔄 重新同步</button></p>`}
         <p><button class="btn mini" id="parentHelp">📖 家長區怎麼用？紀錄存在哪？</button></p>
         <p class="zyset">題目注音：${[['auto', '自動（一、二年級有）'], ['on', '一律顯示'], ['off', '一律不顯示']].map(([k, t]) => `<button class="btn mini ${zyMode() === k ? 'primary' : ''}" data-zy="${k}">${t}</button>`).join(' ')}</p>
-        <p>共作答 ${atts.length} 次。手寫算式需要家長確認的有 <b>${pendingN}</b> 題。</p>
+        <p>共作答 ${atts.length} 次。手寫算式或畫圖需要家長確認的有 <b>${pendingN}</b> 題。</p>
         <table class="stat"><tr><th>冊</th><th>單元</th><th>作答次數</th><th>正確率</th><th></th></tr>${table}</table>
         <p><button class="btn danger del" data-all="1">🗑 清除全部作答紀錄</button></p>
       </div>
       <div class="filters">
         <button class="btn ${parentFilter === 'all' ? 'primary' : ''}" data-f="all">全部</button>
         <button class="btn ${parentFilter === 'wrong' ? 'primary' : ''}" data-f="wrong">答錯的</button>
-        <button class="btn ${parentFilter === 'pending' ? 'primary' : ''}" data-f="pending">算式待確認（${pendingN}）</button>
+        <button class="btn ${parentFilter === 'pending' ? 'primary' : ''}" data-f="pending">待確認（${pendingN}）</button>
       </div>
       <div class="records">${shown.map(a => {
         const info = allQ[a.qid];
@@ -542,10 +772,13 @@
           <div class="rmeta">${fmt(a.ts)}・${esc(a.device || '')}・${info ? esc(info.u.title) : ''}・${TYPE_NAME[a.type] || ''}</div>
           <div class="rq">${qtext}</div>
           <div class="rg">${esc(SITE.kid)}的答案：<b>${given}</b> ${a.correct ? '⭕' : '❌'}
-            ${a.type === 'write' ? `<br>電腦讀到的算式：<b>${esc(a.formula || '（讀不出來）')}</b> ${a.fok === true ? '✔' : '⚠️'}` : ''}
+            ${a.formula !== undefined ? `<br>電腦讀到的算式：<b>${esc(a.formula || '（讀不出來）')}</b> ${a.fok === true ? '✔' : '⚠️'}` : ''}
+            ${a.type === 'draw' ? `<br>電腦數到的 ○：<b>${esc(a.dcount)} 個</b>${a.dcross ? `，劃掉 ${esc(a.dcross)} 個` : ''}` : ''}
+            ${a.type === 'ring' ? `<br>電腦看到的圈：<b>${esc(a.rings)}</b>（每圈圈住幾個）` : ''}
             ${a.pending ? '<span class="tag warn">待確認</span>' : ''}${a.reviewed ? '<span class="tag">家長已改判</span>' : ''}</div>
           ${a.img && !a.img.startsWith('data:') ? `<img class="rimg" src="${esc(a.img)}" loading="lazy" alt="手寫算式">` : a.img ? `<img class="rimg" src="${a.img}" alt="手寫算式">` : ''}
-          ${a.type === 'write' || a.type === 'fill' ? `<div class="rbtns"><button class="btn" data-aid="${esc(a.aid)}" data-c="1">判為對 ⭕</button><button class="btn" data-aid="${esc(a.aid)}" data-c="0">判為錯 ❌</button></div>` : ''}
+          ${a.img2 && !a.img2.startsWith('data:') ? `<img class="rimg" src="${esc(a.img2)}" loading="lazy" alt="畫的圖">` : a.img2 ? `<img class="rimg" src="${a.img2}" alt="畫的圖">` : ''}
+          ${['write', 'fill', 'draw', 'ring'].includes(a.type) ? `<div class="rbtns"><button class="btn" data-aid="${esc(a.aid)}" data-c="1">判為對 ⭕</button><button class="btn" data-aid="${esc(a.aid)}" data-c="0">判為錯 ❌</button></div>` : ''}
           <div class="rbtns"><button class="btn mini del" data-one="${esc(a.aid)}">🗑 刪除這筆</button></div>
         </div>`;
       }).join('') || '<p class="msg">還沒有紀錄</p>'}</div>`;

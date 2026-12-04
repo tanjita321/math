@@ -351,6 +351,9 @@
       this.onChange = opts.onChange || (() => { });
       this.lineWidth = opts.lineWidth || 5;
       this.guides = opts.guides !== false;
+      this.tapStamp = opts.tapStamp || 0;          // 點一下（沒有拖曳）就蓋一個這麼大半徑的 ○（滑鼠也好畫）
+      this.scaleOnResize = !!opts.scaleOnResize;   // 畫布變寬變窄時，筆跡跟著縮放（圈圈題的圖會跟著縮放）
+      this.decorate = opts.decorate || null;       // 畫完筆跡後再加上的標示（例如認出來的 ○ 塗上淡色）
       const down = e => {
         if (e.pointerType === 'pen') this.penSeen = true;
         if (this.penSeen && e.pointerType === 'touch') return;
@@ -371,7 +374,17 @@
       };
       const up = e => {
         if (!this.cur || e.pointerId !== this.pid) return;
+        const st = this.cur;
         this.cur = null;
+        if (this.tapStamp) {
+          const xs = st.map(p => p.x), ys = st.map(p => p.y);
+          if (Math.max(...xs) - Math.min(...xs) < 6 && Math.max(...ys) - Math.min(...ys) < 6) {
+            const c = st[0], r = this.tapStamp;
+            st.length = 0;
+            for (let k = 0; k <= 24; k++) st.push({ x: c.x + r * Math.cos(k / 24 * 2 * Math.PI - Math.PI / 2), y: c.y + r * Math.sin(k / 24 * 2 * Math.PI - Math.PI / 2) });
+            this.draw();
+          }
+        }
         clearTimeout(this.tmr);
         this.tmr = setTimeout(() => this.onChange(), 250);
       };
@@ -389,6 +402,10 @@
     resize() {
       const r = this.c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
       if (!r.width) return;
+      if (this.scaleOnResize && this.w && Math.abs(r.width - this.w) > 0.5) {
+        const k = r.width / this.w;
+        for (const st of this.strokes) for (const p of st) { p.x *= k; p.y *= k; }
+      }
       this.c.width = Math.round(r.width * d); this.c.height = Math.round(r.height * d);
       this.ctx.setTransform(d, 0, 0, d, 0, 0);
       this.w = r.width; this.h = r.height;
@@ -402,6 +419,7 @@
         x.beginPath(); x.moveTo(0, this.h / 2); x.lineTo(this.w, this.h / 2); x.stroke(); x.setLineDash([]);
       }
       for (const s of this.strokes) this.path(s);
+      if (this.decorate) { x.save(); this.decorate(x, this); x.restore(); }
     }
     path(s, from = 0) {
       const x = this.ctx;
@@ -416,12 +434,14 @@
     undo() { this.strokes.pop(); this.draw(); this.onChange(); }
     clear() { this.strokes = []; this.draw(); this.onChange(); }
     isEmpty() { return !this.strokes.length; }
-    toPNG() {
+    toPNG(bg) {
       const c = document.createElement('canvas'), s = Math.min(1, 700 / (this.w || 1));
       c.width = Math.round(this.w * s); c.height = Math.round(this.h * s);
       const x = c.getContext('2d');
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-      x.scale(s, s); x.strokeStyle = '#1f2d5a'; x.lineWidth = this.lineWidth; x.lineCap = 'round'; x.lineJoin = 'round';
+      x.scale(s, s);
+      if (bg) { x.save(); bg(x); x.restore(); }
+      x.strokeStyle = '#1f2d5a'; x.lineWidth = this.lineWidth; x.lineCap = 'round'; x.lineJoin = 'round';
       for (const st of this.strokes) { x.beginPath(); x.moveTo(st[0].x, st[0].y); st.forEach(p => x.lineTo(p.x, p.y)); if (st.length === 1) x.lineTo(st[0].x + .1, st[0].y); x.stroke(); }
       return c.toDataURL('image/png');
     }

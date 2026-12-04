@@ -314,3 +314,13 @@ table.hgrid td.mk { background: #fff3c4; color: #e8710a; font-weight: 800; font-
 @media (max-width: 600px) { table.cal th, table.cal td, table.hgrid td { width: 30px; font-size: 15px; } }
 .grade .gname:has(.zy) { font-size: 32px; white-space: nowrap; }
 .grade.soon:has(.zy) { padding-top: 40px; }
+
+/* 畫圖題（v1.9）：先畫○再列式、十個一圈 */
+canvas.hand.drawpad { height: min(34vh, 260px); }
+.ringbox { position: relative; width: 100%; max-width: 680px; margin: 8px auto 0; border: 3px solid #cfe0f7; border-radius: 16px; background: #fff; overflow: hidden; }
+.ringbox .ritems { position: absolute; inset: 0; pointer-events: none; }
+.ringbox .ritem { position: absolute; transform: translate(-50%, -50%); font-size: var(--rsz, 26px); line-height: 1; user-select: none; }
+.ringbox canvas.hand.ringpad { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; border-radius: 0; z-index: 2; }
+.mitem svg.gridbar, .mitem svg.measure, .mitem svg.tenframe, .mitem svg.tens { max-width: 100%; height: auto; }
+.mitem svg.tens { max-height: 130px; }
+.ans .aline { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; }
