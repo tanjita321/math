@@ -109,7 +109,8 @@
     app.innerHTML = `
       <div class="crumb"><a href="#/">← ${Z('回首頁')}</a></div>
       <h1>${Z((subjOf(gid) === 'chinese' ? '國語 ' : '數學 ') + g.full)}</h1>
-      <div class="mixed"><a class="btn big primary" href="#/play/${gid}/all/mix">${Z(`🎲 綜合測驗（隨機 ${ROUND} 題）`)}</a></div>
+      <div class="mixed"><a class="btn big primary" href="#/play/${gid}/all/mix">${Z(`🎲 綜合測驗（隨機 ${ROUND} 題）`)}</a>
+        ${(bank.exams || []).map(ex => `<a class="btn big exam" href="#/play/${gid}/${ex.id}/exam">${Z(`📝 ${ex.title}（${ex.n} 題）`)}<small>${Z(ex.desc || '')}</small></a>`).join('')}</div>
       <div class="units">${cards}</div>`;
   }
 
@@ -121,6 +122,13 @@
     let pool = [];
     bank.units.forEach(u => { if (unitId === 'all' || u.id === unitId) u.questions.forEach(q => pool.push({ q, u })); });
     if (mode === 'wrong') return shuffle(pool.filter(x => isWrong(L[x.q.id]))).slice(0, ROUND);
+    if (mode === 'exam') {   // 模擬考：範圍內的單元照考卷比例抽題
+      const ex = (bank.exams || []).find(e => e.id === unitId);
+      if (!ex) return [];
+      const ep = [];
+      bank.units.forEach(u => { if (ex.units.includes(u.id)) u.questions.forEach(q => ep.push({ q, u })); });
+      return byMix(shuffle(ep), ex.mix, ex.n);
+    }
     const u = bank.units.find(x => x.id === unitId);
     const mix = (u && u.mix) || MIX_DEFAULT;
     if (mode === 'mix') return byMix(shuffle(pool), mix, ROUND);
@@ -155,7 +163,8 @@
     const list = pickQuestions(bank, unitId, mode);
     if (!list.length) return viewMsg('沒有需要重練的題目，太棒了！');
     const u = bank.units.find(x => x.id === unitId);
-    session = { gid, unitId, mode, list, i: 0, results: [], title: u ? u.title : '綜合測驗' };
+    const ex = mode === 'exam' && (bank.exams || []).find(e => e.id === unitId);
+    session = { gid, unitId, mode, list, i: 0, results: [], answers: [], exam: !!ex, title: ex ? ex.title : u ? u.title : '綜合測驗' };
     window.scrollTo(0, 0);
     showQuestion();
   }
@@ -194,7 +203,7 @@
           <button class="btn ghost speak" id="speak" title="唸題目">🔊</button></div>
         <div class="qbody" id="qbody"></div>
         <div class="feedback hidden" id="fb"></div>
-        <div class="qfoot"><button class="btn primary big" id="check" disabled>${Z('對答案')}</button></div>
+        <div class="qfoot"><button class="btn primary big" id="check" disabled>${Z(s.exam ? (s.i + 1 < s.list.length ? '下一題 →' : '交卷') : '對答案')}</button></div>
       </div>`;
     $('#speak').onclick = () => R.speak(q.q);
     const ctrl = s.ctrl = TYPES[q.type](q, $('#qbody'), () => { $('#check').disabled = !ctrl.ready(); });
@@ -205,6 +214,7 @@
     const s = session;
     const r = ctrl.grade();
     ctrl.lock && ctrl.lock();
+    s.answers[s.i] = r.answerHtml;
     const fb = $('#fb');
     fb.classList.remove('hidden');
     fb.className = 'feedback ' + (r.pending ? 'pend' : r.correct ? 'ok' : 'no');
@@ -213,13 +223,22 @@
       : r.correct
       ? `<div class="big-mark">⭕</div><div>${Z('答對了！')}${r.note ? '<br><small>' + esc(r.note) + '</small>' : ''}</div>`
       : `<div class="big-mark">✖️</div><div>${Z('再想想看喔！')}<br>${Z('正確答案：')}<span class="ans">${r.answerHtml}</span></div>`;
-    if (!r.pending) R.beep(r.correct);
     s.results[s.i] = r.pending ? 'p' : r.correct;
+    if (s.exam) {   // 模擬考：像真的考試，寫完一題就換下一題，最後交卷才看分數
+      saveAttempt(q, u, r);
+      s.i++; s.i < s.list.length ? showQuestion() : showSummary();
+      return;
+    }
+    if (!r.pending) R.beep(r.correct);
     const btn = $('#check');
     btn.innerHTML = s.i + 1 < s.list.length ? Z('下一題') + ' →' : Z('看成績') + ' 🎉';
     btn.disabled = false;
     btn.onclick = () => { s.i++; s.i < s.list.length ? showQuestion() : showSummary(); };
     fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    saveAttempt(q, u, r);
+  }
+  function saveAttempt(q, u, r) {
+    const s = session;
     Store.addAttempt({
       aid: uid(), qid: q.id, grade: s.gid, unit: u.id, type: q.type, ts: Date.now(), device: deviceName(),
       correct: r.correct, given: r.given, ...(r.extra || {}),
@@ -237,6 +256,7 @@
   function showSummary() {
     const s = session, pd = s.results.filter(x => x === 'p').length, n = s.results.filter(x => x === true).length, t = s.list.length - pd;
     const stars = !t ? 3 : n === t ? 3 : n >= t * 0.7 ? 2 : n >= t * 0.4 ? 1 : 0;
+    if (s.exam) return examSummary(s, n, t, pd);
     const wrongs = s.list.filter((_, k) => !s.results[k]);
     const L = Store.latestByQ();
     let left = 0;
@@ -256,6 +276,28 @@
       </div>`;
     $('#again').onclick = () => viewPlay(s.gid, s.unitId, s.mode === 'wrong' ? 'new' : s.mode);
     R.beep(stars >= 2);
+  }
+
+  function examSummary(s, n, t, pd) {
+    const score = t ? Math.round(n / t * 100) : 0;
+    const rows = s.list.map((x, k) => {
+      const r = s.results[k], q = x.vq || x.q;
+      return `<div class="erow ${r === 'p' ? 'pd' : r ? 'ok' : 'no'}"><span class="eno">${k + 1}</span><div class="eq">${rich(q.q)}
+        <div class="ea">${r === 'p' ? Z('📝 手寫，等爸媽批改') + '　' + Z('參考答案：') : r ? '⭕' : '❌ ' + Z('正確答案：')}${r === true ? '' : `<b>${s.answers[k] || ''}</b>`}</div></div></div>`;
+    }).join('');
+    app.innerHTML = `
+      <div class="card summary">
+        <h2>${Z(s.title)}</h2>
+        <div class="score">${t ? score : '—'}<small>${Z('分')}</small></div>
+        <p>${Z(`電腦批改的 ${t} 題答對 ${n} 題`)}${pd ? `${Z(`，還有 ${pd} 題手寫的請爸爸媽媽到家長區批改`)}` : ''}${Z('。')}</p>
+        <div class="row">
+          <button class="btn primary big" id="again">${Z('再考一次')}</button>
+          <a class="btn big" href="#/g/${s.gid}">${Z('回單元列表')}</a>
+        </div>
+      </div>
+      <div class="card exam-review"><b>${Z('看看每一題')}</b>${rows}</div>`;
+    $('#again').onclick = () => viewPlay(s.gid, s.unitId, 'exam');
+    R.beep(score >= 70);
   }
 
   /* ---------------- 題型 ---------------- */
@@ -347,7 +389,7 @@
     requestAnimationFrame(() => draw());
     return {
       ready: () => links.every(x => x !== null),
-      grade: () => ({ correct: links.every((r, l) => r === q.a[l]), given: links.join(','), answerHtml: '看上面的綠色虛線' }),
+      grade: () => ({ correct: links.every((r, l) => r === q.a[l]), given: links.join(','), answerHtml: '<span class="mpairs">' + q.left.map((l, i) => `<span class="mpair">${rich(l)} — ${rich(q.right[q.a[i]])}</span>`).join('') + '</span>' }),
       lock: () => { locked = true; draw(true); },
       destroy: () => window.removeEventListener('resize', onR),
     };
@@ -644,48 +686,73 @@
   const isZy = t => /^[ㄅ-ㄩˊˇˋ˙ ]+$/.test(String(t));
   const ansShow = a => [].concat(a).map(x => isZy(x) ? rich(`{{zy:${x}}}`) : esc(x)).join('、');
   function hand(q, el, changed) {
-    let locked = false, active = 0;
+    let locked = false, zoom = null;
+    const labels = [];
     const html = rich(q.q, null, (kind, arg, i) => {
-      if (kind === 'hz') return `<span class="hslot hz"><canvas class="hand hcell" data-h="${i}"></canvas>${R.zyOnly(arg, 'hzy')}</span>`;
-      if (kind === 'hp') return `<span class="hslot hp"><span class="hgiven">${esc(arg)}</span><canvas class="hand hzbox" data-h="${i}"></canvas></span>`;
+      if (kind === 'hz') { labels[i] = { kind, html: R.zyOnly(arg, 'hzy') }; return `<span class="hslot hz" data-h="${i}"><canvas class="hand hcell"></canvas>${R.zyOnly(arg, 'hzy')}</span>`; }
+      if (kind === 'hp') { labels[i] = { kind, html: `<span class="hgiven">${esc(arg)}</span>` }; return `<span class="hslot hp" data-h="${i}"><span class="hgiven">${esc(arg)}</span><canvas class="hand hzbox"></canvas></span>`; }
       const n = Math.max(1, +arg || 2), cols = Math.min(n, 8), rows = Math.ceil(n / cols);
-      return `<span class="hslot hw"><canvas class="hand hrow" data-h="${i}" data-c="${cols}" data-r="${rows}" style="--c:${cols};--r:${rows}"></canvas></span>`;
+      labels[i] = { kind, cols, rows };
+      return `<span class="hslot hw" data-h="${i}"><canvas class="hand hrow" style="--c:${cols};--r:${rows}"></canvas></span>`;
     });
     el.innerHTML = `<div class="qtext ctext">${html}</div>
-      <p class="hint">${Z('在格子裡寫字，寫好按「對答案」。')}</p>
-      <div class="pad-tools small"><button class="btn" id="hundo">${Z('↩️ 擦一筆')}</button><button class="btn" id="hclr">${Z('🧽 擦掉這一格')}</button></div>`;
-    const slots = $$('canvas[data-h]', el).map(cv => {
-      const k = +cv.dataset.h;
-      const isRow = cv.classList.contains('hrow'), isZ = cv.classList.contains('hzbox');
-      const hc = new R.HandCanvas(cv, {
-        guides: false, lineWidth: isZ ? 3 : isRow ? 3.5 : 4.5,
-        bg: isZ ? tianBg(1, 1, false) : isRow ? tianBg(+cv.dataset.c, +cv.dataset.r) : tianBg(1, 1),
-        onChange: () => changed(),
-      });
-      cv.addEventListener('pointerdown', () => { active = k; slots.forEach((s, j) => s.cv.classList.toggle('active', j === k)); });
-      return { cv, hc };
+      <p class="hint">${Z('點一下格子，會跳出大格子給你寫。寫好按「寫好了」。')}</p>`;
+    const BIG_LW = { hz: 10, hp: 8, hw: 8 };
+    const slots = $$('.hslot[data-h]', el).map(sp => {
+      const k = +sp.dataset.h, L = labels[k], cv = $('canvas', sp);
+      const bg = L.kind === 'hp' ? tianBg(1, 1, false) : L.kind === 'hw' ? tianBg(L.cols, L.rows) : tianBg(1, 1);
+      const hc = new R.HandCanvas(cv, { guides: false, lineWidth: 3, bg });
+      sp.addEventListener('click', () => { if (!locked) openZoom(k); });
+      return { sp, cv, hc, L, bg };
     });
-    if (slots[0]) slots[0].cv.classList.add('active');
-    const cur = () => slots[active] || slots[0];
-    $('#hundo', el).onclick = () => { if (!locked && cur()) cur().hc.undo(); };
-    $('#hclr', el).onclick = () => { if (!locked && cur()) cur().hc.clear(); };
-    // 把所有格子的筆跡拼成一張圖，給家長看
+    // 放大的書寫格：照小格子的比例放大，寫完把筆跡縮回小格子
+    function openZoom(k) {
+      const sl = slots[k], L = sl.L, sw = sl.hc.w || 1, sh = sl.hc.h || 1, asp = sw / sh;
+      const side = L.kind === 'hw' ? 0 : L.kind === 'hp' ? 150 : 150;
+      const maxW = Math.min(window.innerWidth * 0.94 - side - 40, 900), maxH = window.innerHeight * (L.kind === 'hp' ? 0.6 : 0.5);
+      const W = Math.round(Math.min(maxW, maxH * asp)), H = Math.round(W / asp), f = W / sw;
+      const ov = document.createElement('div');
+      ov.className = 'hzoom';
+      ov.innerHTML = `<div class="hzoom-box">
+          <div class="hzoom-q">${rich(q.q)}</div>
+          <div class="hzoom-stage">${L.kind === 'hp' ? `<span class="hzoom-label">${L.html}</span>` : ''}<canvas class="hand hzoomcv" style="width:${W}px;height:${H}px"></canvas>${L.kind === 'hz' ? `<span class="hzoom-label">${L.html}</span>` : ''}</div>
+          <div class="pad-tools"><button class="btn" data-z="undo">${Z('↩️ 擦一筆')}</button><button class="btn" data-z="clear">${Z('🧽 全部擦')}</button><button class="btn" data-z="cancel">✕</button><button class="btn primary" data-z="ok">${Z('✔ 寫好了')}</button></div>
+        </div>`;
+      document.body.appendChild(ov);
+      const big = new R.HandCanvas($('canvas', ov), { guides: false, lineWidth: BIG_LW[L.kind], bg: sl.bg });
+      big.strokes = sl.hc.strokes.map(st => st.map(p => ({ x: p.x * f, y: p.y * f })));
+      big.draw();
+      const close = save => {
+        if (save) {
+          sl.hc.strokes = big.strokes.map(st => st.map(p => ({ x: p.x / f, y: p.y / f })));
+          sl.hc.lineWidth = Math.max(1.5, BIG_LW[L.kind] / f);
+          sl.hc.draw(); changed();
+        }
+        big.destroy(); ov.parentNode && ov.parentNode.removeChild(ov); zoom = null;
+      };
+      ov.querySelectorAll('[data-z]').forEach(bt => bt.onclick = () => {
+        const z = bt.dataset.z;
+        if (z === 'undo') big.undo(); else if (z === 'clear') big.clear(); else close(z === 'ok');
+      });
+      zoom = { close };
+    }
+    // 把所有格子的筆跡拼成一張圖（放大 3 倍畫，比較清楚），給家長看
     function composite() {
-      const pad = 12; let W = pad, H = 0;
-      slots.forEach(s => { W += s.hc.w + pad; H = Math.max(H, s.hc.h); });
+      const S = 3, pad = 12 * S; let W = pad, H = 0;
+      slots.forEach(s => { W += s.hc.w * S + pad; H = Math.max(H, s.hc.h * S); });
       H += 2 * pad;
-      const k = Math.min(1, 700 / W), c = document.createElement('canvas');
+      const k = Math.min(1, 900 / W), c = document.createElement('canvas');
       c.width = Math.round(W * k); c.height = Math.round(H * k);
       const x = c.getContext('2d');
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k);
       let ox = pad;
       for (const s of slots) {
-        const { w, h } = s.hc;
+        const w = s.hc.w * S, h = s.hc.h * S;
         x.save(); x.translate(ox, pad);
-        x.strokeStyle = '#7aa7dd'; x.lineWidth = 2; x.strokeRect(0, 0, w, h);
-        if (s.hc.bg) { x.save(); s.hc.bg(x, w, h); x.restore(); }
-        x.strokeStyle = '#1f2d5a'; x.lineWidth = s.hc.lineWidth; x.lineCap = 'round'; x.lineJoin = 'round';
-        for (const st of s.hc.strokes) { x.beginPath(); x.moveTo(st[0].x, st[0].y); st.forEach(p => x.lineTo(p.x, p.y)); if (st.length === 1) x.lineTo(st[0].x + .1, st[0].y); x.stroke(); }
+        x.strokeStyle = '#7aa7dd'; x.lineWidth = 2 * S; x.strokeRect(0, 0, w, h);
+        s.bg(x, w, h);
+        x.strokeStyle = '#1f2d5a'; x.lineWidth = s.hc.lineWidth * S; x.lineCap = 'round'; x.lineJoin = 'round';
+        for (const st of s.hc.strokes) { x.beginPath(); x.moveTo(st[0].x * S, st[0].y * S); st.forEach(p => x.lineTo(p.x * S, p.y * S)); if (st.length === 1) x.lineTo(st[0].x * S + .1, st[0].y * S); x.stroke(); }
         x.restore(); ox += w + pad;
       }
       return c.toDataURL('image/png');
@@ -694,7 +761,7 @@
       ready: () => slots.length > 0 && slots.every(s => !s.hc.isEmpty()),
       grade: () => ({ correct: false, pending: true, given: '（手寫）', answerHtml: ansShow(q.a), extra: { pending: true, img: composite() } }),
       lock: () => { locked = true; el.classList.add('locked'); },
-      destroy: () => slots.forEach(s => s.hc.destroy()),
+      destroy: () => { if (zoom) zoom.close(false); slots.forEach(s => s.hc.destroy()); },
     };
   }
   const TYPES = { tf, choice, fill, match, order, write, draw, ring, hand };

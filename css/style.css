@@ -361,3 +361,29 @@ canvas.hand.active { border-color: var(--pri); box-shadow: 0 0 0 3px #ffe2b8; }
 .passage { background: #fffaf0; border: 2px dashed #f0c27a; border-radius: 14px; padding: 8px 14px; margin-bottom: 10px; }
 @media (max-width: 600px) { canvas.hand.hcell { width: 88px; height: 88px; } .subj { font-size: 22px; padding: 8px 18px; } }
 .rg .zyword { font-size: 1.5em; }
+/* 國語手寫：小格子點一下放大（v1.12） */
+.ctext .hslot { cursor: pointer; }
+.ctext canvas.hand { pointer-events: none; }
+.ctext .hslot:hover canvas.hand { border-color: var(--pri); }
+.hzoom { position: fixed; inset: 0; z-index: 60; background: rgba(40, 30, 10, .45); display: flex; align-items: center; justify-content: center; padding: 10px; }
+.hzoom-box { background: #fff; border-radius: 22px; padding: 14px 16px 16px; max-width: 98vw; max-height: 98vh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.hzoom-q { font-size: 18px; line-height: 1.9; color: #555; max-height: 22vh; overflow: auto; margin-bottom: 8px; }
+.hzoom-q .hbox { width: 1.3em; height: 1.3em; }
+.hzoom-stage { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 6px 0 12px; }
+.hzoom-stage canvas.hand { border: 4px solid var(--pri); border-radius: 10px; }
+.hzoom-label .zponly { font-size: 44px; }
+.hzoom-label .hgiven { font-size: 120px; font-weight: 700; }
+.hzoom .pad-tools { justify-content: center; }
+.hzoom .pad-tools .btn { font-size: 20px; }
+/* 模擬考（v1.12） */
+.mixed { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn.exam { display: flex; flex-direction: column; align-items: flex-start; background: #eef3fb; border-color: #9fc0e8; color: #1f3b66; font-weight: 700; }
+.btn.exam small { font-weight: 400; font-size: 15px; color: #4a5d7a; }
+.score { font-size: 72px; font-weight: 800; color: var(--pri); line-height: 1.1; }
+.score small { font-size: 28px; margin-left: 4px; }
+.exam-review .erow { display: flex; gap: 10px; padding: 10px 0; border-top: 1px dashed var(--line); }
+.exam-review .eno { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; background: var(--ok); }
+.exam-review .erow.no .eno { background: var(--no); }
+.exam-review .erow.pd .eno { background: #9aa7b8; }
+.exam-review .eq { font-size: 20px; line-height: 1.9; flex: 1; min-width: 0; }
+.exam-review .ea { font-size: 18px; margin-top: 4px; }
