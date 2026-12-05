@@ -82,6 +82,16 @@
   }
 
   /* ---------------- 單元列表 ---------------- */
+  /* 課本單元（2026-12-05 對齊翰林）：單元有小節 secs，題目有 sec；學習加油讚用 pool 把前面幾個單元的題目一起拿來複習。
+     hidden 單元放不在課本範圍的舊題，練習不出，家長區舊紀錄還找得到。 */
+  function unitPool(bank, u, sec) {
+    const out = [];
+    u.questions.forEach(q => out.push({ q, u, sec: q.sec }));
+    (u.pool || []).forEach(pid => { const pu = bank.units.find(x => x.id === pid); if (pu) pu.questions.forEach(q => out.push({ q, u: pu, sec: u.poolSec })); });
+    return sec ? out.filter(x => x.sec === sec) : out;
+  }
+  function secName(u, sec) { const s = (u && u.secs || []).find(x => x[0] === sec); return s ? s[1] : ''; }
+
   async function viewGrade(gid) {
     const g = findGrade(gid);
     if (g) { try { sessionStorage.setItem(SUBJ_KEY, subjOf(gid)); } catch (e) { } }
@@ -91,14 +101,15 @@
     let bank;
     try { bank = await loadBank(g); } catch (e) { return viewMsg(e.message); }
     const L = Store.latestByQ();
-    const cards = bank.units.map((u, i) => {
-      const total = u.questions.length;
+    const cards = bank.units.filter(u => !u.hidden).map((u, i) => {
+      const pool = unitPool(bank, u), total = pool.length;
       let done = 0, right = 0, wrong = 0, pend = 0;
-      u.questions.forEach(q => { const s = L[q.id]; if (s) { done++; s.last.correct ? right++ : s.last.pending ? pend++ : wrong++; } });
+      pool.forEach(({ q }) => { const s = L[q.id]; if (s) { done++; s.last.correct ? right++ : s.last.pending ? pend++ : wrong++; } });
       const pct = Math.round(done / total * 100);
-      return `<div class="unit">
-        <div class="unum">${i + 1}</div>
-        <div class="uinfo"><b>${Z(u.title)}</b><small>${Z(u.desc || '')}</small>
+      const secs = (u.secs || []).map(([sid, nm]) => `<a class="sec" href="#/play/${gid}/${u.id}/new/${encodeURIComponent(sid)}">${/^\d/.test(sid) ? `<i>${esc(sid)}</i>` : ''}${Z(nm)}</a>`).join('');
+      return `<div class="unit${u.pool ? ' review' : ''}">
+        <div class="unum">${esc(u.num || String(i + 1))}</div>
+        <div class="uinfo"><b>${Z(u.title)}</b>${u.desc ? `<small>${Z(u.desc)}</small>` : ''}${secs ? `<div class="secs">${secs}</div>` : ''}
           <div class="progress"><i style="width:${pct}%"></i></div>
           <small>${Z(`做過 ${done}/${total} 題・目前答對 ${right} 題`)}${pend ? `・${Z(`等爸媽看 ${pend} 題`)}` : ''}${wrong ? `・<span class="bad">${Z(`待加強 ${wrong} 題`)}</span>` : ''}</small></div>
         <div class="ubtns">
@@ -117,10 +128,11 @@
   function viewMsg(msg) { app.innerHTML = `<div class="crumb"><a href="#/">← 回首頁</a></div><p class="msg">${esc(msg)}</p>`; }
 
   /* ---------------- 練習 ---------------- */
-  function pickQuestions(bank, unitId, mode) {
+  function pickQuestions(bank, unitId, mode, sec) {
     const L = Store.latestByQ();
     let pool = [];
-    bank.units.forEach(u => { if (unitId === 'all' || u.id === unitId) u.questions.forEach(q => pool.push({ q, u })); });
+    if (unitId === 'all') bank.units.forEach(u => { if (!u.hidden) u.questions.forEach(q => pool.push({ q, u })); });
+    else { const uu = bank.units.find(x => x.id === unitId); if (uu) pool = unitPool(bank, uu, sec); }
     if (mode === 'wrong') return shuffle(pool.filter(x => isWrong(L[x.q.id]))).slice(0, ROUND);
     if (mode === 'exam') {   // 模擬考：範圍內的單元照考卷比例抽題
       const ex = (bank.exams || []).find(e => e.id === unitId);
@@ -155,16 +167,16 @@
   }
 
   let session = null;
-  async function viewPlay(gid, unitId, mode) {
+  async function viewPlay(gid, unitId, mode, sec) {
     const g = findGrade(gid);
     if (!g) return viewMsg('找不到這一冊');
     let bank;
     try { bank = await loadBank(g); } catch (e) { return viewMsg(e.message); }
-    const list = pickQuestions(bank, unitId, mode);
+    const list = pickQuestions(bank, unitId, mode, sec);
     if (!list.length) return viewMsg('沒有需要重練的題目，太棒了！');
     const u = bank.units.find(x => x.id === unitId);
     const ex = mode === 'exam' && (bank.exams || []).find(e => e.id === unitId);
-    session = { gid, unitId, mode, list, i: 0, results: [], answers: [], exam: !!ex, title: ex ? ex.title : u ? u.title : '綜合測驗' };
+    session = { gid, unitId, mode, sec, list, i: 0, results: [], answers: [], exam: !!ex, title: ex ? ex.title : u ? u.title + (sec && secName(u, sec) ? `・${secName(u, sec)}` : '') : '綜合測驗' };
     window.scrollTo(0, 0);
     showQuestion();
   }
@@ -260,7 +272,9 @@
     const wrongs = s.list.filter((_, k) => !s.results[k]);
     const L = Store.latestByQ();
     let left = 0;
-    banks[s.gid].units.forEach(u => { if (s.unitId === 'all' || u.id === s.unitId) u.questions.forEach(q => { if (!L[q.id]) left++; }); });
+    const bk = banks[s.gid];
+    if (s.unitId === 'all') bk.units.forEach(u => { if (!u.hidden) u.questions.forEach(q => { if (!L[q.id]) left++; }); });
+    else { const uu = bk.units.find(x => x.id === s.unitId); if (uu) unitPool(bk, uu, s.sec).forEach(({ q }) => { if (!L[q.id]) left++; }); }
     app.innerHTML = `
       <div class="card summary">
         <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
@@ -274,7 +288,7 @@
           <a class="btn big" href="#/g/${s.gid}">${Z('回單元列表')}</a>
         </div>
       </div>`;
-    $('#again').onclick = () => viewPlay(s.gid, s.unitId, s.mode === 'wrong' ? 'new' : s.mode);
+    $('#again').onclick = () => viewPlay(s.gid, s.unitId, s.mode === 'wrong' ? 'new' : s.mode, s.sec);
     R.beep(stars >= 2);
   }
 
@@ -907,11 +921,13 @@
     const pendingN = atts.filter(a => a.pending).length;
     // 各單元統計
     const stat = {};
-    atts.forEach(a => { if (a.pending) return; const k = a.grade + '/' + a.unit; stat[k] = stat[k] || { n: 0, ok: 0 }; stat[k].n++; if (a.correct) stat[k].ok++; });
+    // 單元改名或搬家（例如對齊課本）以後，舊紀錄照題號算到題目現在所在的單元
+    const unitOf = a => (allQ[a.qid] && allQ[a.qid].g.id === a.grade) ? allQ[a.qid].u.id : a.unit;
+    atts.forEach(a => { if (a.pending) return; const k = a.grade + '/' + unitOf(a); stat[k] = stat[k] || { n: 0, ok: 0 }; stat[k].n++; if (a.correct) stat[k].ok++; });
     let table = '';
     for (const g of allGrades().filter(g => g.ready)) {
       const bk = banks[g.id]; if (!bk) continue;
-      table += bk.units.map(u => { const s = stat[g.id + '/' + u.id] || { n: 0, ok: 0 }; return `<tr><td>${subjOf(g.id) === 'chinese' ? '國語' : '數學'}${g.name}</td><td>${esc(u.title)}</td><td>${s.n}</td><td>${s.n ? Math.round(s.ok / s.n * 100) + '%' : '-'}</td><td>${s.n ? `<button class="btn mini del" data-unit="${g.id}/${u.id}">清除</button>` : ''}</td></tr>`; }).join('');
+      table += bk.units.filter(u => !u.hidden || stat[g.id + '/' + u.id]).map(u => { const s = stat[g.id + '/' + u.id] || { n: 0, ok: 0 }; return `<tr><td>${subjOf(g.id) === 'chinese' ? '國語' : '數學'}${g.name}</td><td>${esc(u.title)}</td><td>${s.n}</td><td>${s.n ? Math.round(s.ok / s.n * 100) + '%' : '-'}</td><td>${s.n ? `<button class="btn mini del" data-unit="${g.id}/${u.id}">清除</button>` : ''}</td></tr>`; }).join('');
     }
     const shown = atts.filter(a => parentFilter === 'all' || (parentFilter === 'wrong' && !a.correct) || (parentFilter === 'pending' && a.pending)).slice(0, 150);
     const fmt = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -971,7 +987,7 @@
       }
       let aids;
       if (b.dataset.all) aids = Store.data.attempts.map(a => a.aid);
-      else if (b.dataset.unit) { const [g, u] = b.dataset.unit.split('/'); aids = Store.data.attempts.filter(a => a.grade === g && a.unit === u).map(a => a.aid); }
+      else if (b.dataset.unit) { const [g, u] = b.dataset.unit.split('/'); aids = Store.data.attempts.filter(a => a.grade === g && unitOf(a) === u).map(a => a.aid); }
       else aids = [b.dataset.one];
       const ok = await Store.remove(aids);
       toast(ok ? `已刪除 ${aids.length} 筆` : '這台裝置已刪除，但沒連上 NAS，NAS 上的紀錄還在');
@@ -988,7 +1004,7 @@
     R.zy.on = false;
     window.scrollTo(0, 0);
     if (h[0] === 'g') return viewGrade(h[1]);
-    if (h[0] === 'play') return viewPlay(h[1], h[2], h[3] || 'new');
+    if (h[0] === 'play') return viewPlay(h[1], h[2], h[3] || 'new', h[4] ? decodeURIComponent(h[4]) : undefined);
     if (h[0] === 'q') return viewOne(h[1], h[2]);
     if (h[0] === 'train') return viewTrain();
     if (h[0] === 'parent') return viewParent();

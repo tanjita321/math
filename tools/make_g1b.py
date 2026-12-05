@@ -1,5 +1,5 @@
 # 產生一下題庫 data/g1b.js
-# 題目依 108 課綱一年級（N-1-1～N-1-4、M-1-1～M-1-4、S-1-1～S-1-2、D-1-1、R-1-1）自行設計，不綁出版社。
+# 題目依 108 課綱一年級自行設計；2026-12-05 起單元、小節對齊翰林一下（學校用翰林），見檔案最後的 reorg。
 # 2026-12-04 改版：每一題的數字、圖案、時鐘、月曆、錢幣、統計表、連連看內容都隨機產生（見 tools/qtypes.py）。
 #   題號、題型、題目順序和以前一樣，舊的作答紀錄還是對得上同一題。
 # 題目裡的「〈主角〉」在網頁載入時換成 js/site.js 設定的名字。
@@ -842,6 +842,209 @@ def build(b):
     b.tf(u, f'有 {a} 個人，{"下車" if op == "-" else "又上車"} {c} 個人，要用{w}算。', ok)
     a, c = g_carry('+'); tf_eq(u, f'{a} + {c}', a + c, [a + c + 1, a + c - 1])
     x = ri(1, 8); y = ri(1, 9 - x); tf_eq(u, f'{x * 10} + {y * 10}', (x + y) * 10, [(x + y) * 10 + 10, (x + y) * 10 - 10])
+
+    # =====================================================================
+    # 2026-12-05 對齊翰林一下（依一上課本目錄的「一下學習重點」和 114 學年學校課程計畫的翰林一下小節）
+    # 補各小節的題目，最後照課本單元、小節重新排列（題號不變）
+    # =====================================================================
+    def g_c2(op):   # 兩位數加減一位數，要進位／退位
+        while True:
+            a, c = ri(21, 89), ri(2, 9)
+            if a % 10 == 0: continue
+            if op == '+' and a % 10 + c >= 10 and a + c < 100: return a, c
+            if op == '-' and a % 10 < c: return a, c
+
+    def tally(n):   # 畫記：一個「正」是 5
+        return '正' * (n // 5) + ['', '一', '丅', '下', '止'][n % 5]
+
+    u = U['u3']
+    b.sec = '1-2'
+    a, c = g_carry('+'); b.fill(u, f'{a} + {c} = {c} + {{}}', [a], big=True)
+    a, c = g_carry('+')
+    if coin(): b.tf(u, f'{a} + {c} 和 {c} + {a} 的答案一樣。', True)
+    else: b.tf(u, f'{a} + {c} 和 {c} + {a + 1} 的答案一樣。', False)
+    ps = b.distinct(lambda: g_carry('+'), 3, key=lambda p: p[0] + p[1])
+    b.match(u, '連連看：前後交換，答案一樣的配一對', [(f'{a} + {c}', f'{c} + {a}') for a, c in ps])
+    while True:
+        a, c = g_carry('+')
+        if a != c: break
+    b.choice(u, f'哪一個算式的答案和 {a} + {c} 一樣？', f'{c} + {a}', [f'{c} + {a + 1}', f'{c - 1} + {a}'])
+    a, c = g_carry('+'); b.fill(u, f'{a} + {c} = {a + c}，所以 {c} + {a} = {{}}', [a + c])
+    b.sec = '1-3'
+    for _ in range(2):
+        a = ri(4, 9); c = ri(max(2, 11 - a), 7)
+        b.fill(u, f'看規律填填看：\n{a} + {c} = {a + c}\n{a} + {c + 1} = {{}}\n{a} + {c + 2} = {{}}', [a + c + 1, a + c + 2])
+    a = ri(3, 8); c = ri(max(2, 11 - a), 9)
+    b.fill(u, f'看規律填填看：\n{a} + {c} = {a + c}\n{a + 1} + {c} = {{}}\n{a + 2} + {c} = {{}}', [a + c + 1, a + c + 2])
+    b.choice(u, '一個加數不變，另一個加數多 1，答案會怎樣？', '多 1', ['少 1', '一樣'])
+    a, c = g_carry('+'); ok = coin(); w = a + c + 1 if ok else a + c
+    if a + c + 1 <= 20: b.tf(u, f'{a} + {c} = {a + c}，所以 {a} + {c + 1} = {w}。', ok)
+    else: b.tf(u, f'{a} + {c} = {a + c}，所以 {a} + {c - 1} = {a + c - 1 if ok else a + c}。', ok)
+
+    u = U['u5']
+    b.sec = '3-3'
+    for _ in range(2):
+        a = ri(12, 16); c = ri(max(2, a - 9), 7)
+        b.fill(u, f'看規律填填看：\n{a} - {c} = {a - c}\n{a} - {c + 1} = {{}}\n{a} - {c + 2} = {{}}', [a - c - 1, a - c - 2])
+    b.choice(u, '被減數不變，減數多 1，答案會怎樣？', '少 1', ['多 1', '一樣'])
+    a = ri(12, 17); c = ri(a - 9, 8); ok = coin()
+    b.tf(u, f'{a} - {c} = {a - c}，所以 {a + 1} - {c} = {a - c + 1 if ok else a - c - 1}。', ok)
+    a = ri(11, 17); c = ri(a - 9, 8)
+    b.fill(u, f'{a} - {c} = {{}}，{a + 1} - {c + 1} = {{}}', [a - c, a - c])
+
+    b.sec = '3-2'
+    CMP_T = [t for t in SUB_T if t[2].startswith('比')]
+    for _ in range(2): b.story_write(u, CMP_T, '-', g_carry)
+    x, y = sorted(b.sample(range(4, 19), 2), reverse=True); A, B_ = b.two()
+    b.fill(u, f'{A}有 {x} 張卡片，{B_}有 {y} 張卡片，{A}比{B_}多 {{}} 張，{B_}比{A}少 {{}} 張。', [x - y, x - y])
+
+    u = U['u8']
+    b.sec = '7-2'
+    m = ri(1, 12); b.choice(u, f'看月曆回答：{{{{cal:{YEAR}:{m}:}}}}{m} 月 1 日是星期幾？', f'星期{WK[wday(m, 1)]}', [f'星期{WK[(wday(m, 1) + k) % 7]}' for k in b.sample([1, 6, 2], 2)])
+    m = ri(1, 12); k = ri(0, 6); fs = [d for d in range(1, mdays(m) + 1) if wday(m, d) == k]
+    b.fill(u, f'看月曆回答：{{{{cal:{YEAR}:{m}:}}}}{m} 月的第二個星期{WK[k]}是 {m} 月 {{}} 日。', [fs[1]])
+    m = ri(1, 12); b.fill(u, f'看月曆回答：{{{{cal:{YEAR}:{m}:}}}}{m} 月的最後一天是 {m} 月 {{}} 日。', [mdays(m)])
+
+    u = U['u4']
+    b.sec = '5-1'
+    b.choice(u, '用長方體 {{solid:box}} 最大的一面描下來，會描出什麼形狀？', '長方形', ['圓形', '三角形'])
+    b.tf(u, '把正方形的紙對摺，可以摺出 2 個一樣大的長方形。', True)
+    b.choice(u, '用球 {{solid:ball}} 可以描出圖形嗎？', '不能，球沒有平平的面', ['可以描出正方形', '可以描出三角形'])
+    key, name = pick([('square', '正方形'), ('triangle', '三角形'), ('circle', '圓形')])
+    b.choice(u, f'照著 {{{{shape:{key}}}}} 描下來，會得到形狀、大小都一樣的什麼？', name, [n for k, n in [('square', '正方形'), ('triangle', '三角形'), ('circle', '圓形')] if k != key])
+
+    u = U['u7']
+    b.sec = '6-1'
+    v = pick([1, 5, 10]); b.choice(u, f'這是幾元？{{{{coins:{v}}}}}', f'{v} 元', [f'{x} 元' for x in (1, 5, 10) if x != v])
+    for _ in range(2):
+        while True:
+            lst = [pick([1, 5, 10]) for _ in range(ri(3, 6))]
+            if len(set(lst)) >= 2: break
+        b.fill(u, f'一共是多少錢？{{{{coins:{cs(lst)}}}}}一共 {{}} 元', [sum(lst)])
+    b.fill(u, '1 個 10 元可以換 {} 個 1 元。', [10])
+    ok = coin(); b.tf(u, f'{2 if ok else 3} 個 5 元和 1 個 10 元一樣多。', ok)
+    tots = b.sample(range(6, 31), 3)
+    b.match(u, '連連看：一共有幾元？', [(f'{{{{coins:{cs(greedy(t))}}}}}', f'{t} 元') for t in tots])
+
+    u = U['u8']
+    b.sec = '7-1'
+    for _ in range(2):
+        m = ri(1, 12); d = ri(1, mdays(m)); w = wday(m, d)
+        b.fill(u, f'看日曆回答：{{{{day:{m}:{d}:{w}}}}}這一天是 {{}} 月 {{}} 日。', [m, d])
+    m = ri(1, 12); d = ri(1, mdays(m)); w = wday(m, d)
+    b.choice(u, f'看日曆回答：{{{{day:{m}:{d}:{w}}}}}這一天是星期幾？', f'星期{WK[w]}', [f'星期{WK[(w + k) % 7]}' for k in b.sample([1, 6, 2], 2)])
+    m = ri(1, 12); d = ri(2, mdays(m) - 1); w = wday(m, d)
+    b.fill(u, f'今天的日曆是 {{{{day:{m}:{d}:{w}}}}}明天是 {m} 月 {{}} 日，昨天是 {m} 月 {{}} 日。', [d + 1, d - 1])
+    m = ri(1, 12); d = ri(2, mdays(m) - 1); w = wday(m, d)
+    b.choice(u, f'今天的日曆是 {{{{day:{m}:{d}:{w}}}}}明天是星期幾？', f'星期{WK[(w + 1) % 7]}', [f'星期{WK[(w + 6) % 7]}', f'星期{WK[w]}'])
+    b.sec = '7-3'
+    m = ri(1, 12); ds = sorted(b.sample(range(1, mdays(m) + 1), 4))
+    b.order(u, '日期從早排到晚，依序點一點', [(d, f'{m} 月 {d} 日') for d in ds])
+    (m1, d1), (m2, d2) = b.distinct(lambda: (lambda m: (m, ri(1, mdays(m))))(ri(1, 12)), 2)
+    w = pick(['早', '晚'])
+    b.choice_fixed(u, f'{m1} 月 {d1} 日和 {m2} 月 {d2} 日，哪一天比較{w}？', [f'{m1} 月 {d1} 日', f'{m2} 月 {d2} 日'], 0 if ((m1, d1) < (m2, d2)) == (w == '早') else 1)
+    m = ri(1, 12); d = ri(1, mdays(m) - 7); w = wday(m, d)
+    b.fill(u, f'看月曆回答：{{{{cal:{YEAR}:{m}:{d}}}}}{m} 月 {d} 日是星期{WK[w]}，下一個星期{WK[w]}是 {m} 月 {{}} 日。', [d + 7])
+    m = ri(1, 12); d = ri(1, mdays(m)); w = wday(m, d)
+    b.choice(u, f'看月曆回答：{{{{cal:{YEAR}:{m}:{d}}}}}〈主角〉的生日是圈起來的那一天，是星期幾？', f'星期{WK[w]}', [f'星期{WK[(w + k) % 7]}' for k in b.sample([1, 6], 2)])
+    m = ri(1, 12); d = ri(1, mdays(m) - 3); k = ri(2, 3)
+    b.fill(u, f'今天是 {m} 月 {d} 日，再過 {k} 天是 {m} 月 {{}} 日。', [d + k])
+
+    u = U['u6']
+    b.sec = '8-1'
+    for a, c in b.distinct(lambda: g_c2('+'), 3):
+        b.fill(u, f'{a} + {c} = {{}}', [a + c], big=True)
+    a, c = g_c2('+'); b.fill(u, f'{{{{tens:{a // 10}:{a % 10}}}}}{a} 再加 {c} 個一，一共是 {{}}', [a + c])
+    a, c = g_c2('+'); b.add(u, type='write', q=b.nm(f'{{n}}有 {a} 張貼紙，又買了 {c} 張，現在有幾張貼紙？') + '\n請寫算式和答案。', a=a + c, op='+', unit='張')
+    a, c = g_c2('+'); tf_eq(u, f'{a} + {c}', a + c, [a + c - 10, a + c + 10, a + c + 1])
+    b.sec = '8-2'
+    for a, c in b.distinct(lambda: g_c2('-'), 3):
+        b.fill(u, f'{a} - {c} = {{}}', [a - c], big=True)
+    a, c = g_c2('-'); b.fill(u, f'{{{{tens:{a // 10}:{a % 10}}}}}{a} 拿走 {c} 個一（先把 1 個十換成 10 個一），剩下 {{}}', [a - c])
+    a, c = g_c2('-'); b.add(u, type='write', q=b.nm(f'{{n}}有 {a} 元，買文具花了 {c} 元，還剩幾元？') + '\n請寫算式和答案。', a=a - c, op='-', unit='元')
+    a, c = g_c2('-'); tf_eq(u, f'{a} - {c}', a - c, [a - c + 10, a - c - 1, a - c + 1])
+
+    u = U['u9']
+    b.sec = '9-2'
+    b.fill(u, '用畫記記錄時，一個「正」代表 {} 個。', [5])
+    for _ in range(2):
+        n = ri(6, 19); b.fill(u, f'畫記「{tally(n)}」代表 {{}} 個。', [n])
+    x, y = b.sample(range(4, 16), 2); A, B_ = b.sample(['🍎 蘋果', '🍌 香蕉', '🍇 葡萄', '🍊 橘子'], 2)
+    b.choice_fixed(u, f'喜歡{A}的畫記是「{tally(x)}」，喜歡{B_}的畫記是「{tally(y)}」，喜歡哪一種的人比較多？', [A, B_], 0 if x > y else 1)
+    ns = b.sample(range(3, 13), 3)
+    b.match(u, '連連看：畫記和數字', [(f'「{tally(n)}」', n) for n in ns])
+
+    # ---------- 學習加油讚（一）：1～5 單元綜合 ----------
+    u = b.unit('u11', '學習加油讚（一）', '', lim=100)
+    b.sec = 'A1'
+    b.story_write(u, {'+': ADD_T, '-': SUB_T}, '+', g_carry)
+    b.story_write(u, {'+': ADD_T, '-': SUB_T}, '-', g_carry)
+    b.story_judge(u, {'+': ADD_T, '-': SUB_T}, '?', g_carry)
+    n = ri(11, 89); b.fill(u, f'{n} 的十位是 {{}}，比 {n} 多 10 的數是 {{}}', [n // 10, n + 10])
+    x, y = sorted(b.sample(range(2, 10), 2), reverse=True)
+    b.fill(u, f'紅色{{{{gridbar:{x}:#f28b82:10}}}}藍色{{{{gridbar:{y}:#8ab4f8:10}}}}兩條接起來一共 {{}} 格，紅色比藍色長 {{}} 格', [x + y, x - y])
+    b.chain(u, CHAIN_T['+-'][0], '+-', g3_20)
+    hs = [ri(1, 4) for _ in range(ri(2, 4))]; k = ri(1, 3)
+    b.fill(u, f'{{{{cubes:{",".join(map(str, hs))}}}}}一共有 {{}} 個積木，再放 {k} 個就是 {{}} 個', [sum(hs), sum(hs) + k])
+    b.sec = 'A2'
+    b.fill(u, '一盒鉛筆有 10 枝，3 盒和 4 枝，一共有 {} 枝。', [34])
+    n = ri(25, 30); k = ri(1, 5); b.fill(u, f'班上有 {n} 個小朋友，今天有 {k} 個請假，來上學的有 {{}} 個。', [n - k])
+    b.choice(u, '哪一個東西的形狀像圓柱？', '🥫 罐頭', ['⚽ 足球', '🎲 骰子'])
+    n = ri(20, 98); b.fill(u, f'故事書看完第 {n} 頁，下一頁是第 {{}} 頁。', [n + 1])
+    x = ri(3, 9); b.fill(u, f'〈主角〉的鉛筆有 {x} 個迴紋針長，橡皮擦有 2 個迴紋針長，鉛筆比橡皮擦長 {{}} 個迴紋針。', [x - 2])
+    u['mix'] = {'match': 1, 'draw': 1, 'tf': 1, 'choice': 2, 'fill': 3, 'write': 2}
+
+    # ---------- 學習加油讚（二）：6～9 單元綜合 ----------
+    u = b.unit('u12', '學習加油讚（二）', '', lim=200)
+    b.sec = 'B1'
+    while True:
+        lst = [pick([1, 5, 10, 10, 50]) for _ in range(ri(2, 4))]
+        if 20 <= sum(lst) <= 99: break
+    p = ri(5, sum(lst) - 1)
+    b.fill(u, f'〈主角〉有 {{{{coins:{cs(lst)}}}}}一共 {{}} 元，買一個 {p} 元的東西，還剩 {{}} 元。', [sum(lst), sum(lst) - p])
+    b.story_write(u, {'+': TD_ADD, '-': TD_SUB}, '+', g_c2)
+    b.story_write(u, {'+': TD_ADD, '-': TD_SUB}, '-', g_c2)
+    m = ri(1, 12); d = ri(1, mdays(m) - 7); w = wday(m, d)
+    b.fill(u, f'今天是 {m} 月 {d} 日星期{WK[w]}，再過 7 天又是星期{WK[w]}，那一天是 {m} 月 {{}} 日。', [d + 7])
+    b.chain(u, CHAIN_T['--'][1], '--', g3_tens)
+    x, y, z = b.sample(range(3, 13), 3)
+    b.fill(u, f'喜歡的顏色：紅色「{tally(x)}」，藍色「{tally(y)}」，綠色「{tally(z)}」\n紅色有 {{}} 人，三種一共有 {{}} 人。', [x, x + y + z])
+    b.sec = 'B2'
+    b.fill(u, '一個星期有 7 天，2 個星期有 {} 天。', [14])
+    a, c = ri(20, 60), ri(10, 39)
+    b.choice_fixed(u, f'一本故事書 {a} 元，一盒色筆 {c} 元，哪一樣比較貴？', ['故事書', '色筆', '一樣貴'], 0 if a > c else 1 if a < c else 2)
+    n = ri(2, 4); b.fill(u, f'〈主角〉每天存 10 元，存了 {n} 天，一共存了 {{}} 元。', [10 * n])
+    m = ri(1, 12); b.fill(u, f'{m} 月過完，下一個月是 {{}} 月。', [m % 12 + 1])
+    u['mix'] = QT.MIX_CALC
+
+    b.sec = None
+    QT.reorg(b, [
+        dict(id='u3', num='1', title='20以內的加法', lim=20, secs=[('1-1', '基本加法'), ('1-2', '5＋6和6＋5'), ('1-3', '加法算式的規律')]),
+        dict(id='u2', num='2', title='長度', lim=20, secs=[('2-1', '量長度，比一比'), ('2-2', '長度的合成和分解')]),
+        dict(id='u5', num='3', title='20以內的減法', lim=20, secs=[('3-1', '基本減法'), ('3-2', '比比看'), ('3-3', '減法算式的規律')]),
+        dict(id='u1', num='4', title='100以內的數', lim=100, secs=[('4-1', '數到100'), ('4-2', '認識十位和個位'), ('4-3', '數的大小比較'), ('4-4', '百數表')]),
+        dict(id='u4', num='5', title='形狀與形體', lim=20, secs=[('5-1', '做圖形'), ('5-2', '拼圖形'), ('5-3', '堆形體')]),
+        dict(id='u11', num='★', title='學習加油讚（一）', desc='1～5 單元綜合複習', lim=100, secs=[('A1', '綜合與應用'), ('A2', '生活中找數學')],
+             pool=['u3', 'u2', 'u5', 'u1', 'u4'], poolSec='A1'),
+        dict(id='u7', num='6', title='數數看有多少元', lim=200, secs=[('6-1', '1、5、10元'), ('6-2', '50、100元'), ('6-3', '怎麼付錢')]),
+        dict(id='u8', num='7', title='幾月幾日星期幾', lim=31, secs=[('7-1', '認識日曆'), ('7-2', '認識月曆'), ('7-3', '月曆的應用')]),
+        dict(id='u6', num='8', title='兩位數的加減法', lim=100, secs=[('8-1', '兩位數的加法'), ('8-2', '兩位數的減法'), ('8-3', '加一加，減一減')]),
+        dict(id='u9', num='9', title='分類整理', lim=40, secs=[('9-1', '分類'), ('9-2', '記錄')]),
+        dict(id='u12', num='★', title='學習加油讚（二）', desc='6～9 單元綜合複習', lim=200, secs=[('B1', '綜合與應用'), ('B2', '生活中找數學')],
+             pool=['u7', 'u8', 'u6', 'u9'], poolSec='B1'),
+        dict(id='old', num='', title='不在課本範圍的舊題', hidden=True, lim=200, secs=[('X', '')]),
+    ], {
+        'u3': {'1-1': '1-22,24,25,27,28,30-49,51-57', '1-2': '23,26,29', '1-3': '50'},
+        'u2': {'2-1': '1-7,10-23,28,30,31', '2-2': '8,9,24-27,29'},
+        'u5': {'3-1': '1-19,22-28,30-33,37-40,42-47,50-54', '3-2': '29,34-36,41', '3-3': '20,21,48,49,55'},
+        'u1': {'4-1': '1-7,17-29,32,37,38,49,50,52,54-60,63', '4-2': '8-16,51,61', '4-3': '39-48,53,62', '4-4': '30,31,33-36'},
+        'u4': {'5-1': '8,9,21,27,28,30', '5-2': '18-20,22-26', '5-3': '1-7,10-17,29,31'},
+        'u7': {'6-1': '13,15,26,42', '6-2': '1-12,14,16,22,23,39-41', '6-3': '17-21,24,25,27-38'},
+        'u8': {'7-1': '7,9-14,26,29,31', '7-2': '1-3,6,8', '7-3': '4,5', 'X': '15-25,27,28,30'},
+        'u6': {'8-1': '1-3,7,8,10-14,19,21,23,25,26,31-34,48,50', '8-2': '4-6,9,15-18,20,22,24,35-38,49', '8-3': '27-30,39-47'},
+        'u10': {'8-3': '1-47'},
+        'u9': {'9-1': '1-9,20,22,25', '9-2': '10-19,21,23,24'},
+    })
 
 
 units = QT.build_bank('1b', build, seed=20261203)

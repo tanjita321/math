@@ -127,6 +127,25 @@
     if (!f) return '';
     return `<svg class="fig" width="${f[0]}" height="${f[1]}" viewBox="0 0 ${f[0]} ${f[1]}">${f[2]}</svg>`;
   }
+  // 比高矮：{{talls:高:顏色,高:顏色}}（站在同一條地面上的柱子）；比厚薄：{{books:厚:顏色,厚:顏色}}（立著的書，寬度就是厚度）
+  function tallsSVG(arg) {
+    const it = arg.split(',').map(x => x.split(':')), u = 18, gap = 26, bw = 40;
+    const H = Math.max(...it.map(x => +x[0])) * u + 14, W = it.length * (bw + gap) + gap;
+    let s = `<svg class="talls" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+    it.forEach(([h, c], i) => { const x = gap + i * (bw + gap); s += `<rect x="${x}" y="${H - 4 - h * u}" width="${bw}" height="${h * u}" rx="5" fill="${esc(c)}" stroke="#555" stroke-width="1.5"/>`; });
+    return s + `<line x1="0" y1="${H - 3}" x2="${W}" y2="${H - 3}" stroke="#777" stroke-width="3"/></svg>`;
+  }
+  function booksSVG(arg) {
+    const it = arg.split(',').map(x => x.split(':')), u = 9, gap = 30, H = 120;
+    const W = it.reduce((a, x) => a + +x[0] * u + gap, gap);
+    let s = `<svg class="books" width="${W}" height="${H + 6}" viewBox="0 0 ${W} ${H + 6}">`, x = gap;
+    it.forEach(([t, c]) => { const w = t * u; s += `<rect x="${x}" y="4" width="${w}" height="${H}" rx="3" fill="${esc(c)}" stroke="#555" stroke-width="1.5"/><line x1="${x + 3}" y1="16" x2="${x + w - 3}" y2="16" stroke="#fff" stroke-width="2"/><line x1="${x + 3}" y1="${H - 8}" x2="${x + w - 3}" y2="${H - 8}" stroke="#fff" stroke-width="2"/>`; x += w + gap; });
+    return s + '</svg>';
+  }
+  // 一張日曆：{{day:月:日:星期(0=日)}}
+  function dayHTML(m, d, w) {
+    return `<div class="daypage"><div class="dp-m">${txt(m + ' 月')}</div><div class="dp-d">${esc(d)}</div><div class="dp-w">${txt('星期' + '日一二三四五六'[+w])}</div></div>`;
+  }
   // 方格紙條：{{gridbar:長度:顏色:總格數}}
   function gridbarSVG(n, color, total) {
     n = +n; total = +(total || n + 2);
@@ -309,6 +328,9 @@
         case 'solid': return solidSVG(a[0]);
         case 'solids': return '<div class="shapes">' + arg.split(',').map(k => solidSVG(k, 70)).join('') + '</div>';
         case 'fig': return `<div>${figSVG(a[0])}</div>`;
+        case 'day': return dayHTML(a[0], a[1], a[2]);
+        case 'talls': return `<div>${tallsSVG(arg)}</div>`;
+        case 'books': return `<div>${booksSVG(arg)}</div>`;
         case 'gridbar': return `<div>${gridbarSVG(a[0], a[1], a[2])}</div>`;
         case 'nline': return `<div>${nlineSVG(a[0], a[1], a[2], a[3])}</div>`;
         case 'split': return splitSVG(a[0], a[1], a[2]);

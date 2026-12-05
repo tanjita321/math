@@ -46,7 +46,7 @@ def build(b):
 
     # ---------- 1 數到10 ----------
     u = b.unit('u1', '數到10', '數一數、認識0到10、比多少', lim=10)
-    for n in b.sample(range(1, 11), 6):
+    for n in b.sample(range(1, 6), 3) + b.sample(range(6, 11), 3):   # 前 3 題 1～5、後 3 題 6～10（翰林 1-1、1-2）
         b.fill(u, f'數一數，有幾個？{{{{pics:{pick(FRUITS)}:{n}}}}}一共有 {{}} 個', [n])
     b.fill(u, '盤子裡沒有東西，是 {} 個。{{pics:🍽️:1}}', [0])
     for _ in range(3):
@@ -222,10 +222,10 @@ def build(b):
 
     # ---------- 8 數到30 ----------
     u = b.unit('u8', '數到30', '十和一、30以內數的順序與大小', lim=30)
-    for n in b.sample([x for x in range(10, 31)], 4):
+    for n in b.sample(range(10, 21), 2) + b.sample(range(21, 31), 2):   # 前 2 題 20 以內（8-1）、後 2 題 21～30（8-2）
         t, o = divmod(n, 10)
         b.fill(u, f'{{{{tens:{t}:{o}}}}}{t} 個十和 {o} 個一是 {{}}', [n])
-    for n in b.sample(range(11, 31), 3):
+    for n in [ri(11, 19)] + b.sample(range(21, 31), 2):
         b.fill(u, f'{n} 是 {{}} 個十和 {{}} 個一', [n // 10, n % 10])
     for _ in range(3):
         t, a = seq_q(10, 26, 5, '接著數：'); b.fill(u, t, [a])
@@ -252,7 +252,7 @@ def build(b):
 
     # ---------- 9 認識時鐘 ----------
     u = b.unit('u9', '認識時鐘', '整點和半點', lim=12)
-    tms = b.distinct(lambda: (ri(1, 12), pick([0, 30])), 6)
+    tms = b.distinct(lambda: (ri(1, 12), 0), 3) + b.distinct(lambda: (ri(1, 12), 30), 3)   # 前 3 題整點（9-2）、後 3 題半點（9-3）
     for h, m in tms:
         wr = {lab_time(h % 12 + 1, m), lab_time(h, 30 - m), lab_time((h + 5) % 12 + 1, m), lab_time((h + 10) % 12 + 1, m)}
         if m == 30: wr.add(lab_time(h % 12 + 1, 30))
@@ -667,6 +667,237 @@ def build(b):
     if coin(): b.tf(u, f'有 {a_} {un}{e}，吃掉 {b_} {un}，要用加法算。', False)
     else: b.tf(u, f'有 {a_} {un}{e}，又買了 {b_} {un}，要用加法算。', True)
 
+    # =====================================================================
+    # 2026-12-05 對齊翰林一上：補各小節的題目，最後照課本單元、小節重新排列（題號不變）
+    # =====================================================================
+    RED, GRN, BLU, YEL = '#f28b82', '#81c995', '#8ab4f8', '#fdd663'
+    CN = [('紅色', RED), ('綠色', GRN), ('藍色', BLU), ('黃色', YEL)]
+
+    u = U['u1']
+    b.sec = '1-1'
+    for n in b.sample(range(1, 6), 2):
+        b.fill(u, f'數一數，有幾隻？{{{{pics:{pick(ANIMALS)}:{n}}}}}有 {{}} 隻', [n])
+    n = ri(1, 5); e = pick(FRUITS); opts = sh([n] + b.sample([x for x in range(1, 6) if x != n], 2))
+    b.choice_fixed(u, f'哪一組有 {n} 個？', [f'{{{{pics:{e}:{k}}}}}' for k in opts], opts.index(n))
+    b.match(u, '連連看：1～5，數量和數字配一配', [(f'{{{{pics:{e}:{k}}}}}', k) for e, k in zip(b.sample(FRUITS, 4), b.sample(range(1, 6), 4))])
+    n = ri(1, 5); m = n if coin() else pick([x for x in (n - 1, n + 1) if 1 <= x <= 5]); e = pick(ANIMALS)
+    b.tf(u, f'{{{{pics:{e}:{n}}}}}有 {m} 隻。', m == n)
+    k = ri(1, 3); b.fill(u, '從 1 數到 5：' + '，'.join('{}' if i == k else str(i + 1) for i in range(5)), [k + 1])
+    b.sec = '1-2'
+    for n in b.sample(range(6, 11), 2):
+        b.fill(u, f'十格框裡有幾個？{{{{tenframe:{n}:0}}}}有 {{}} 個', [n])
+    n = ri(6, 10); e = pick(FRUITS); opts = sh([n] + b.sample([x for x in range(6, 11) if x != n], 2))
+    b.choice_fixed(u, f'哪一組有 {n} 個？', [f'{{{{pics:{e}:{k}}}}}' for k in opts], opts.index(n))
+    b.match(u, '連連看：6～10，數量和數字配一配', [(f'{{{{pics:{e}:{k}}}}}', k) for e, k in zip(b.sample(FRUITS, 4), b.sample(range(6, 11), 4))])
+    b.match(u, '連連看：數字和國字配一配', [(n, ZH[n]) for n in b.sample(range(6, 11), 4)])
+    n = ri(6, 10); m = n if coin() else pick([x for x in (n - 1, n + 1) if 6 <= x <= 10])
+    b.tf(u, f'{{{{tenframe:{n}:0}}}}十格框裡有 {m} 個。', m == n)
+    k = ri(1, 3); b.fill(u, '從 6 數到 10：' + '，'.join('{}' if i == k else str(i + 6) for i in range(5)), [k + 6])
+    b.sec = '1-3'
+    n = ri(3, 9); b.fill(u, f'{{{{pics:🧒:{n}}}}}每個小朋友拿 1 顆球，要準備 {{}} 顆球。', [n])
+    n = ri(3, 9); x = n + pick([-1, 0, 1]) if n < 9 else n + pick([-1, 0])
+    b.choice_fixed(u, f'{{{{pics:🐰:{n}}}}}\n{{{{pics:🥕:{x}}}}}\n一隻兔子配一根紅蘿蔔，夠不夠？', ['剛好夠', '不夠', '還多出來'], 0 if x == n else 1 if x < n else 2)
+    ns = b.sample(range(1, 11), 3)
+    b.match(u, '連連看：點點和數字配一配', [(f'{{{{pics:●:{k}}}}}', k) for k in ns])
+    b.draw_count(u, 1, 5)
+
+    u = U['u2']
+    b.sec = '2-2'
+    for w in ['高', '矮']:
+        hs = b.sample(range(3, 9), 3); cs3 = b.sample(CN, 3)
+        k = hs.index(max(hs) if w == '高' else min(hs))
+        b.choice_fixed(u, f'哪一根柱子最{w}？{{{{talls:{",".join(f"{h}:{c}" for h, (_, c) in zip(hs, cs3))}}}}}', [nm for nm, _ in cs3], k)
+    for w in ['厚', '薄']:
+        ts = b.sample(range(2, 9), 3); cs3 = b.sample(CN, 3)
+        k = ts.index(max(ts) if w == '厚' else min(ts))
+        b.choice_fixed(u, f'哪一本書最{w}？{{{{books:{",".join(f"{t}:{c}" for t, (_, c) in zip(ts, cs3))}}}}}', [nm for nm, _ in cs3], k)
+    x, y = b.sample(range(1, 6), 2)
+    b.choice_fixed(u, '哪一疊積木比較高？', [f'{{{{cubes:{x}}}}}', f'{{{{cubes:{y}}}}}'], 0 if x > y else 1)
+    hs = b.sample(range(3, 9), 2); w = pick(['高', '矮'])
+    b.tf(u, f'{{{{talls:{hs[0]}:{RED},{hs[1]}:{BLU}}}}}紅色柱子比藍色柱子{w}。', (hs[0] > hs[1]) == (w == '高'))
+    ts = b.sample(range(2, 9), 2); w = pick(['厚', '薄'])
+    b.tf(u, f'{{{{books:{ts[0]}:{GRN},{ts[1]}:{YEL}}}}}綠色的書比黃色的書{w}。', (ts[0] > ts[1]) == (w == '厚'))
+    b.tf(u, '比高矮的時候，要站在同一個平面上，腳底對齊。', True)
+    p3 = b.sample(['紅色', '藍色', '黃色', '綠色'], 3); w = pick(['厚', '薄'])
+    b.choice(u, f'{p3[0]}的書比{p3[1]}的書厚，{p3[1]}的書比{p3[2]}的書厚，哪一本最{w}？', p3[0] if w == '厚' else p3[2], [p3[1], p3[2] if w == '厚' else p3[0]])
+    b.match(u, '連連看：意思相反的配一對', [('高', '矮'), ('厚', '薄'), ('長', '短')])
+
+    u = U['u4']
+    b.sec = '4-3'
+    n = ri(2, 9); e, un, nm = pick([('🍬', '顆', '糖果'), ('🍪', '塊', '餅乾'), ('🍓', '顆', '草莓')])
+    b.fill(u, f'盤子裡有 {n} {un}{nm}{{{{pics:{e}:{n}}}}}全部吃光了，盤子裡剩下 {{}} {un}。', [0])
+    n = ri(2, 10); ok = coin(); b.tf(u, f'{n} 可以分成 {n} 和 {0 if ok else 1}。', ok)
+    n = ri(1, 10); b.fill(u, f'0 和 {n} 合起來是 {{}}', [n])
+    n = ri(2, 10); b.fill(u, f'看分合圖：{{{{split:{n}:{n}:□}}}}? 是 {{}}', [0])
+    b.choice(u, '哪一個數比 1 小？', '0', b.sample(['2', '3', '5', '10'], 2))
+    b.order_nums(u, '從小排到大，依序點一點', [0] + b.sample(range(1, 11), 3))
+    x = ri(1, 10); ok = coin(); w = '大' if ok else '小'
+    b.tf(u, f'{x} 比 0 {w}。', ok)
+
+    b.sec = '4-4'
+    t = ri(5, 10); l = ri(1, t - 1)
+    b.fill(u, f'看分合圖：{{{{split:{t}:{l}:□}}}}? 是 {{}}；{t} 可以分成 {l} 和 {{}}', [t - l, t - l])
+    t = ri(4, 10); ls = b.sample(range(0, t + 1), 3)
+    b.match(u, f'連連看：{t} 可以分成幾和幾？', [(f'{l} 和 □', f'□ 是 {t - l}') for l in ls])
+    t = ri(5, 10); l = ri(1, t - 1); ok = coin(); r = t - l if ok else t - l + pick([-1, 1])
+    b.tf(u, f'{{{{split:{t}:{l}:{r}}}}}這個分合圖是對的。', ok)
+    t = ri(4, 10); l = ri(1, t - 1)
+    b.choice(u, f'{t} 分成 {l} 和幾？', str(t - l), [str(x) for x in b.sample([v for v in range(0, 11) if v != t - l and abs(v - (t - l)) <= 3], 2)])
+
+    u = U['u5']
+    b.sec = '5-1'
+    GRP = {'ball': ['⚽', '🏀', '🍊', '🌍', '🎾'], 'box': ['📦', '🎁', '🧃', '🧱'], 'cyl': ['🥫', '🧻', '🥤', '🕯️']}
+    for _ in range(2):
+        A, B_ = b.sample(list(GRP), 2); same = b.sample(GRP[A], 3); odd = pick(GRP[B_])
+        b.choice(u, '哪一個的形狀和其他的不一樣？', odd, same)
+    p, q = ri(1, 4), ri(1, 4); it = sh(b.sample(GRP['ball'], p) + b.sample(GRP['box'], q))
+    b.fill(u, f'分一分：{{{{items:{",".join(it)}}}}}像球的有 {{}} 個，像盒子的有 {{}} 個', [p, q])
+    b.choice(u, '要把東西疊得高高的，最下面放哪一個最穩？', '{{solid:box}}', ['{{solid:ball}}', '{{solid:cyl}}'])
+    ok = coin(); b.tf(u, '罐子（圓柱）站著放，上面可以再疊東西。' if ok else '球的上面可以再疊一個球，疊得很穩。', ok)
+    b.sec = '5-3'
+    b.choice(u, '2 個一樣大的正方形並排，可以拼成什麼形狀？', '長方形', ['三角形', '圓形'])
+    b.fill(u, '這個房子用了幾個正方形？{{fig:house}}有 {} 個', [2])
+    b.fill(u, '這個機器人用了幾個長方形？{{fig:robot}}有 {} 個', [5])
+    b.tf(u, '4 個一樣大的小正方形，可以拼成 1 個大正方形。', True)
+
+    u = U['u6']
+    b.sec = '6-2'
+    n = ri(1, 10); b.fill(u, f'0 + {n} = {{}}', [n], big=True)
+    n = ri(1, 10); b.fill(u, f'{n} + 0 = {{}}', [n], big=True)
+    n = ri(1, 9); ok = coin(); b.tf(u, f'{n} + 0 = {n if ok else n + 1}', ok)
+    b.match(u, '連連看：算式和答案', [((f'{x} + 0' if coin() else f'0 + {x}'), x) for x in b.sample(range(0, 11), 4)])
+    n = ri(2, 9); b.fill(u, f'盒子裡有 {n} 顆彈珠，{pick(NAMES)}又放進去 0 顆，盒子裡有 {{}} 顆。\n算式：{n} + 0 = {{}}', [n, n])
+    n = ri(2, 9); b.choice(u, f'哪一題的答案是 {n}？', f'{n} + 0', [f'{n} + 1', f'0 + {n - 1}'])
+
+    u = U['u7']
+    b.sec = '7-2'
+    n = ri(1, 10); b.fill(u, f'{n} - {n} = {{}}', [0], big=True)
+    n = ri(1, 10); b.fill(u, f'{n} - 0 = {{}}', [n], big=True)
+    n = ri(2, 9); e, un, nm = pick([('🍬', '顆', '糖果'), ('🍪', '塊', '餅乾'), ('🎈', '個', '氣球')])
+    b.fill(u, f'{{{{pics:{e}:{n}}}}}有 {n} {un}{nm}，全部都{"吃掉" if nm != "氣球" else "飛走"}了，還剩幾{un}？\n算式：{n} - {n} = {{}}', [0])
+    n = ri(1, 10); ok = coin(); b.tf(u, f'{n} - 0 = {n if ok else 0}', ok)
+    pairs = [(f'{x} - 0', x) for x in b.sample(range(1, 11), 3)]; z = ri(1, 10); pairs.append((f'{z} - {z}', 0))
+    b.match(u, '連連看：算式和答案', b.sh(pairs))
+    n = ri(2, 9); b.choice(u, '哪一題的答案是 0？', f'{n} - {n}', [f'{n} - 0', f'{n} + 0'])
+
+    u = U['u8']
+    b.sec = '8-1'
+    for n in b.sample(range(11, 21), 2):
+        b.fill(u, f'數一數，有幾個？{{{{pics:{pick(FRUITS)}:{n}}}}}一共有 {{}} 個', [n])
+    t, a = seq_q(10, 16, 5, '接著數：'); b.fill(u, t, [a])
+    b.match(u, '連連看：圖和數配一配', [(f'{{{{tens:1:{n % 10}}}}}', n) for n in b.sample(range(11, 20), 3)])
+    o = ri(1, 9); b.fill(u, f'10 和 {o} 合起來是 {{}}', [10 + o])
+    n = ri(11, 19); ok = coin(); m = n if ok else n + pick([-1, 1])
+    b.tf(u, f'{{{{tens:1:{n - 10}}}}}一共是 {m}。', ok)
+
+    u = U['u9']
+    SEQS = [['🌱 種下種子', '🌿 長出葉子', '🌷 開花'], ['🥚 蛋', '🐣 小雞破殼', '🐔 長成大雞'],
+            ['🛁 洗澡', '👕 穿衣服', '🛏️ 睡覺'], ['🧦 穿襪子', '👟 穿鞋子', '🚶 出門']]
+    b.sec = '9-1'
+    for _ in range(2):
+        sq = pick(SEQS); b.order(u, '先發生的排前面，依序點一點', [(i, x) for i, x in enumerate(sq)])
+    sq = pick(SEQS); i, j = sorted(b.sample(range(3), 2))
+    b.choice(u, f'「{sq[i]}」和「{sq[j]}」，哪一件事先發生？', sq[i], [sq[j]])
+    sq = pick(SEQS); i, j = b.sample(range(3), 2)
+    b.tf(u, f'「{sq[i]}」在「{sq[j]}」的前面。', i < j)
+    b.sec = '9-4'
+    h = ri(6, 7); b.choice(u, f'{{{{clock:{h}:0}}}}早上 {h} 點，〈主角〉在做什麼最合理？', '🌅 起床', ['🛏️ 睡覺', '🌙 看月亮'])
+    b.choice(u, '吃午餐大約是什麼時候？', '中午 12 點', ['早上 6 點', '晚上 10 點'])
+    h = ri(6, 8); b.fill(u, f'〈主角〉早上 {h} 點起床，那時候短針指著 {{}}，長針指著 {{}}。', [h, 12])
+    ok = coin(); b.tf(u, '晚上 9 點，大部分的小朋友準備睡覺。' if ok else '晚上 9 點，大部分的小朋友準備去上學。', ok)
+    b.match(u, '連連看：〈主角〉的一天', [('🌅 起床', '早上'), ('🍱 吃午餐', '中午'), ('🛏️ 睡覺', '晚上')])
+    b.sec = '9-5'
+    for _ in range(2):
+        (h1, m1), (h2, m2) = b.distinct(lambda: (ri(1, 11), pick([0, 30])), 2)
+        w = pick(['早', '晚'])
+        early = (h1, m1) < (h2, m2)
+        b.choice_fixed(u, f'{lab_time(h1, m1)}和{lab_time(h2, m2)}，哪一個時間比較{w}？', [lab_time(h1, m1), lab_time(h2, m2)], 0 if early == (w == '早') else 1)
+    h = ri(1, 11); ok = coin(); b.tf(u, f'{h} 點半比 {h} 點{"晚" if ok else "早"}。', ok)
+    h = ri(6, 7); n1, n2 = b.sample(['小明', '小美', '哥哥', '妹妹'], 2)
+    b.choice(u, f'{n1} {h} 點起床，{n2} {h} 點半起床，誰比較早起床？', n1, [n2])
+    tms = b.distinct(lambda: (ri(1, 11), pick([0, 30])), 3)
+    b.order(u, '時間從早排到晚，依序點一點', [(h * 60 + m, f'{{{{clock:{h}:{m}}}}}') for h, m in tms])
+
+    # ---------- 學習加油讚（一）：1～5 單元綜合，另外有自己的綜合題和生活題 ----------
+    u = b.unit('u11', '學習加油讚（一）', '', lim=10)
+    b.sec = 'A1'
+    for _ in range(2):
+        n = ri(4, 9); p = ri(1, n - 1)
+        b.fill(u, f'{n} 可以分成 {p} 和 {{}}；比 {n} 多 1 的數是 {{}}', [n - p, n + 1])
+    p, q = b.sample(range(1, 6), 2); it = sh(['triangle'] * p + ['circle'] * q)
+    b.fill(u, f'{{{{shapes:{",".join(it)}}}}}三角形有 {{}} 個，圓形有 {{}} 個，{"三角形比圓形" if p > q else "圓形比三角形"}多 {{}} 個', [p, q, abs(p - q)])
+    k = ri(2, 6); ok = coin()
+    b.tf(u, f'排隊時，〈主角〉排第 {k} 個，〈主角〉前面有 {k - 1 if ok else k} 個人。', ok)
+    hs = b.sample(range(2, 9), 3); cs3 = b.sample(CN, 3)
+    b.fill(u, f'{{{{talls:{",".join(f"{h}:{c}" for h, (_, c) in zip(hs, cs3))}}}}}從左邊數來，最高的是第 {{}} 根，最矮的是第 {{}} 根', [hs.index(max(hs)) + 1, hs.index(min(hs)) + 1])
+    row = b.sample(ANIMALS, 6); k = ri(1, 4)
+    b.fill(u, f'{{{{row:{",".join(row)}}}}}{row[k]} 的左邊有 {{}} 隻動物，右邊有 {{}} 隻動物', [k, 5 - k])
+    b.draw_count(u, 4, 10)
+    b.sec = 'A2'
+    b.fill(u, '一雙筷子有 {} 枝。', [2])
+    b.fill(u, '一隻手有 {} 根手指頭，兩隻手一共有 {} 根手指頭。', [5, 10])
+    b.fill(u, '紅綠燈有紅、黃、綠，一共有 {} 種顏色的燈。', [3])
+    b.choice(u, '骰子 🎲 的形狀像哪一個？', '{{solid:cube}}', ['{{solid:ball}}', '{{solid:cyl}}'])
+    b.choice(u, '哪一個東西的形狀像球？', '🍊 橘子', ['📦 紙箱', '🥫 罐頭'])
+    n = ri(3, 8); b.fill(u, f'家裡有 {n} 個人，吃飯時每人一個碗，要拿 {{}} 個碗。', [n])
+    k = ri(2, 4); b.fill(u, f'〈主角〉住在 {k} 樓，往上再走 1 層樓是 {{}} 樓。', [k + 1])
+    b.tf(u, '量身高的時候，要脫掉鞋子，腳跟靠牆站直。', True)
+    u['mix'] = {'match': 1, 'draw': 1, 'tf': 2, 'choice': 2, 'fill': 4}
+
+    # ---------- 學習加油讚（二）：6～9 單元綜合 ----------
+    u = b.unit('u12', '學習加油讚（二）', '', lim=30)
+    b.sec = 'B1'
+    t, o = 1, ri(1, 6); k = ri(1, 9 - o)
+    b.fill(u, f'{{{{tens:{t}:{o}}}}}再加 {k} 個一，是 {{}}', [10 + o + k])
+    for op in '+-':
+        b.story_write(u, BOTH, op, g10)
+    b.story_judge(u, BOTH, '?', g10)
+    n = ri(10, 28); b.fill(u, f'比 {n} 多 2 的數是 {{}}，比 {n} 少 2 的數是 {{}}', [n + 2, n - 2])
+    a_, b_ = g10('+'); c_, d_ = g10('-')
+    b.cmp(u, f'比大小：{a_} + {b_} ○ {c_} - {d_}', a_ + b_, c_ - d_)
+    h = ri(1, 11); b.fill(u, f'{{{{clock:{h}:0}}}}現在是 {{}} 點，再過半小時是 {{}} 點半。', [h, h])
+    b.chain(u, CHAIN_T['+-'][0], '+-', g3)
+    b.draw_sub(u, pick(QT.DRAW_SUB), g10)
+    b.sec = 'B2'
+    b.fill(u, '時鐘上一共有 {} 個數字。', [12])
+    b.fill(u, '一盒雞蛋有 10 顆，2 盒有 {} 顆。', [20])
+    n = ri(10, 25); b.fill(u, f'〈主角〉家在 {n} 樓，電梯往上 1 層是 {{}} 樓，往下 1 層是 {{}} 樓。', [n + 1, n - 1])
+    x, y = b.sample(range(11, 31), 2)
+    b.choice_fixed(u, f'公車 {x} 號和 {y} 號，哪一個號碼比較大？', [f'{x} 號', f'{y} 號'], 0 if x > y else 1)
+    h = ri(7, 9); b.choice(u, f'〈主角〉晚上 {h} 點睡覺，哥哥晚上 {h} 點半睡覺，誰比較晚睡？', '哥哥', ['〈主角〉'])
+    a_ = ri(2, 6); b_ = ri(1, 4)
+    b.add(u, type='write', q=f'媽媽買了 {a_} 個蘋果和 {b_} 個橘子，一共買了幾個水果？\n請寫算式和答案。', a=a_ + b_, op='+', unit='個')
+    u['mix'] = QT.MIX_CALC
+
+    b.sec = None
+    QT.reorg(b, [
+        dict(id='u1', num='1', title='10以內的數', lim=10, secs=[('1-1', '1～5的數'), ('1-2', '6～10的數'), ('1-3', '點數與對應')], mix=QT.MIX_NUM),
+        dict(id='u2', num='2', title='比長短', lim=10, secs=[('2-1', '比長短'), ('2-2', '高矮與厚薄'), ('2-3', '比一比')]),
+        dict(id='u3', num='3', title='順序與多少', lim=10, secs=[('3-1', '數的順序'), ('3-2', '第幾個'), ('3-3', '比多少')],
+             mix={'match': 1, 'draw': 1, 'tf': 2, 'choice': 3, 'fill': 3}),
+        dict(id='u4', num='4', title='分與合', lim=10, secs=[('4-1', '分分看'), ('4-2', '合起來'), ('4-3', '0的認識'), ('4-4', '分與合')]),
+        dict(id='u5', num='5', title='認識形狀', lim=10, secs=[('5-1', '堆疊與分類'), ('5-2', '認識形狀'), ('5-3', '拼一拼')]),
+        dict(id='u11', num='★', title='學習加油讚（一）', desc='1～5 單元綜合複習', lim=10, secs=[('A1', '綜合與應用'), ('A2', '生活中找數學')],
+             pool=['u1', 'u2', 'u3', 'u4', 'u5'], poolSec='A1'),
+        dict(id='u6', num='6', title='10以內的加法', lim=10, secs=[('6-1', '加法算式'), ('6-2', '0的加法'), ('6-3', '加法練習')]),
+        dict(id='u7', num='7', title='10以內的減法', lim=10, secs=[('7-1', '減法算式'), ('7-2', '0的減法'), ('7-3', '減法練習'), ('7-4', '加一加，減一減')]),
+        dict(id='u8', num='8', title='30以內的數', lim=30, secs=[('8-1', '數到20'), ('8-2', '數到30'), ('8-3', '數的順序'), ('8-4', '數的比較')]),
+        dict(id='u9', num='9', title='時間', lim=12, secs=[('9-1', '事件的先後'), ('9-2', '幾點鐘'), ('9-3', '幾點半'), ('9-4', '我的一天'), ('9-5', '時間的前後')]),
+        dict(id='u12', num='★', title='學習加油讚（二）', desc='6～9 單元綜合複習', lim=30, secs=[('B1', '綜合與應用'), ('B2', '生活中找數學')],
+             pool=['u6', 'u7', 'u8', 'u9'], poolSec='B1'),
+    ], {
+        'u1': {'1-1': '1-3', '1-2': '4-6', '1-3': '12,13,19,27,31-33,35,36,39',
+               '3-1': '8-11,18,20,24,28,30,40', '3-3': '14-17,21-23,25,26,34,37,38', '4-3': '7,29'},
+        'u2': {'2-1': '1-5,10,11,19-21,25', '2-2': '15,16,24', '2-3': '6-9,12-14,17,18,22,23,26'},
+        'u3': {'3-2': '1-27'},
+        'u4': {'4-1': '1,3,5,7,9,10,13-15,21,22,26,27', '4-2': '2,4,6,8,11,12,20,23-25,28', '4-4': '16-19'},
+        'u5': {'5-1': '10-12,15-18,26,27', '5-2': '1-9,13,14,23-25', '5-3': '19-22'},
+        'u6': {'6-1': '12-16,21-37,41-43,49,51-57', '6-2': '9,44', '6-3': '1-8,10,11,17-20,38-40,45-48,50,58-60'},
+        'u7': {'7-1': '12-16,21-37,41-44,50,52-56', '7-2': '9,17,45,46,59', '7-3': '1-8,10,11,18-20,38-40,47-49,57,58', '7-4': '51'},
+        'u10': {'7-4': '1-63'},
+        'u8': {'8-1': '1,2,5,30', '8-2': '3,4,6,7,22,25-29,31-33,35', '8-3': '8-12,18,19,21,23,24,36', '8-4': '13-17,20,34'},
+        'u9': {'9-1': '15', '9-2': '1-3,7,9,10,12,18', '9-3': '4-6,8,11,13,14,16,17,19,20,22,23', '9-4': '21'},
+    })
 
 units = QT.build_bank('1a', build, seed=20261201)
 out = os.path.join(os.path.dirname(__file__), '..', 'data', 'g1a.js')

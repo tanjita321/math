@@ -19,7 +19,7 @@
         <div class="hp-padmini"><div class="hp-row" style="margin:0 0 6px">請寫：<b style="font-size:24px">4</b></div><div class="hp-canvas">4</div><div class="hp-row"><span class="hp-btn">🧽 擦掉</span><span class="hp-btn pri">💾 記住</span></div></div>`, '下面還有「試試看」可以隨便寫，看電腦認不認得。之後孩子作答時改用按鍵修正，電腦也會自動再學')}
       ${step(2, '選科目和一冊', '首頁上面先選「🧮 數學」或「📖 國語」，再點「一上」或「一下」。灰色、寫著「準備中」的還沒有題目。')}
       ${shot(`<div class="hp-grades"><span class="hp-grade on"><b>一上</b><small>一年級上學期</small></span><span class="hp-grade on"><b>一下</b><small>一年級下學期</small></span><span class="hp-grade"><i>準備中</i><b>二上</b><small>二年級上學期</small></span></div>`)}
-      ${step(3, '選單元', '每個單元按「開始練習」，會先出沒做過的題目。有答錯的單元會多一個「錯題重練」。最上面的「🎲 綜合測驗」會從整冊隨機出題；國語另有「📝 期中模擬考」「📝 期末模擬考」，像真的考試一樣寫完才看分數。')}
+      ${step(3, '選單元', '數學單元和小節跟學校課本（翰林）一樣，單元下面的小節按鈕（例如「1-1 1～5的數」）可以只練那一節；「學習加油讚」會把前面幾個單元混在一起複習。每個單元按「開始練習」，會先出沒做過的題目。有答錯的單元會多一個「錯題重練」。最上面的「🎲 綜合測驗」會從整冊隨機出題；國語另有「📝 期中模擬考」「📝 期末模擬考」，像真的考試一樣寫完才看分數。')}
       ${shot(`<div class="hp-unit"><span class="hp-unum">3</span><div class="hp-uinfo"><b>比長短</b><span class="hp-bar"><i style="width:60%"></i></span><small>做過 12/20 題・目前答對 9 題・<em>待加強 3 題</em></small></div><div class="hp-ubtns"><span class="hp-btn pri">開始練習</span><span class="hp-btn">錯題重練</span></div></div>`)}
       ${step(4, '作答', '題型有是非、選擇、填空、連連看、排順序、手寫算式，還有畫圖題：「先畫○再列式」（一個 ○ 畫一筆，用滑鼠點一下也能蓋一個 ○；要劃掉的用一條線劃過去）和「十個一圈」（把 10 個圈成一圈）。填空格點一下，就會跳出寫字板。每一回 10 題會照單元設定的比例出各種題型。')}
       ${shot(`<div class="hp-q">小朋友排隊，${esc(S().qname || '小芸')}前面有 3 個人，${esc(S().qname || '小芸')}排第 <span class="hp-blank">?</span> 個。</div>
