@@ -55,6 +55,7 @@ class B:
     def __init__(self, prefix, R, people=PEOPLE):
         self.prefix, self.R, self.people = prefix, R, people
         self.units = []
+        self.sec = None   # 目前新增題目屬於哪一個小節（見 reorg）
 
     # ---------- 基本 ----------
     def unit(self, uid, title, desc, lim=100):
@@ -64,6 +65,7 @@ class B:
 
     def add(self, u, **q):
         q['id'] = f"{self.prefix}-{u['id']}-{len(u['questions'])+1:02d}"
+        if self.sec and 'sec' not in q: q['sec'] = self.sec
         u['questions'].append(q)
 
     def ri(self, lo, hi):
@@ -208,6 +210,59 @@ class B:
                  ask=f'有 {{}} 個十和 {{}} 個一，一共有 {{}} {un}{noun}。', a=[n // 10, n % 10, n], tag='十個一圈')
 
 
+# ---------- 照課本單元重新排列（2026-12-05 對齊翰林版）----------
+def _nums(spec):
+    out = []
+    for part in str(spec).replace(' ', '').split(','):
+        if not part: continue
+        if '-' in part:
+            a, c = part.split('-'); out += list(range(int(a), int(c) + 1))
+        else: out.append(int(part))
+    return out
+
+
+def reorg(b, plan, spec):
+    """把題目搬到課本的單元和小節，題號（id）不變，舊紀錄還是對得上同一題。
+    plan：課本單元清單（顯示順序），每個 {id, num, title, desc, lim, secs:[(小節代號, 小節名稱)], mix?, pool?, poolSec?, hidden?}
+    spec：{舊單元id: {小節代號: '1-3,5'}}，寫舊題目屬於哪一個小節；新題目用 b.sec 標小節。
+    小節代號 'X' 代表不在課本範圍的舊題，放進 hidden 單元（練習時不出，家長區舊紀錄還看得到）。"""
+    where = {}
+    for p in plan:
+        for sid, _ in p['secs']: where[sid] = p['id']
+    old = {u['id']: u for u in b.units}
+    tag = {}
+    for uid, m in spec.items():
+        for sid, rng in m.items():
+            for n in _nums(rng):
+                qid = f"{b.prefix}-{uid}-{n:02d}"
+                assert qid not in tag, ('小節重複', qid)
+                tag[qid] = sid
+    new = []
+    for p in plan:
+        nu = {k: v for k, v in p.items() if k not in ('secs', 'lim')}
+        nu['secs'] = [[sid, nm] for sid, nm in p['secs']]
+        nu['_lim'] = p.get('lim', 100)
+        nu['questions'] = []
+        if 'mix' not in p and p['id'] in old and 'mix' in old[p['id']]: nu['mix'] = old[p['id']]['mix']
+        new.append(nu)
+    byid = {u['id']: u for u in new}
+    for u in b.units:
+        for q in u['questions']:
+            sid = q.get('sec') or tag.get(q['id'])
+            assert sid, ('題目沒有小節', q['id'], q['q'][:30])
+            assert sid in where, ('小節不在課本單元', q['id'], sid)
+            assert tag.get(q['id'], sid) == sid, ('小節重複', q['id'])
+            q['sec'] = sid
+            byid[where[sid]]['questions'].append(q)
+    for qid in tag: assert any(q['id'] == qid for u in new for q in u['questions']), ('沒有這一題', qid)
+    for u in new:
+        order = [sid for sid, _ in u['secs']]
+        u['questions'].sort(key=lambda q: order.index(q['sec']))   # 穩定排序：同小節照原來順序
+        if u.get('hidden'):
+            for q in u['questions']: q.pop('sec', None)
+    b.units[:] = new
+
+
 # ---------- 檢查每一題 ----------
 def blanks(s):
     return re.sub(r'\{\{.*?\}\}', '', s, flags=re.S).count('{}')
@@ -256,7 +311,7 @@ def build_bank(prefix, build, seed, k=K):
         b = B(prefix, random.Random(seed * 1000 + p))
         build(b)
         for u in b.units:
-            for q in u['questions']: check_q(q, u['_lim'])
+            for q in u['questions']: check_q(q, u.get('_lim', 100))
         runs.append(b.units)
     base = runs[0]
     out = []
@@ -307,5 +362,7 @@ def stats(units):
     nv = sum(1 for u in units for q in u['questions'] if 'variants' in q)
     avg = sum(len(q.get('variants', [1])) for u in units for q in u['questions']) / n
     for u in units:
-        print(' ', u['id'], u['title'], len(u['questions']), '題')
+        secs = {}
+        for q in u['questions']: secs[q.get('sec', '')] = secs.get(q.get('sec', ''), 0) + 1
+        print(' ', u.get('num', ''), u['id'], u['title'], len(u['questions']), '題', ' '.join(f'{k}:{v}' for k, v in secs.items()))
     print(f'{n} 題，其中 {nv} 題會變動，平均每題 {avg:.1f} 組')

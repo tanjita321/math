@@ -57,6 +57,14 @@ main { max-width: 980px; margin: 0 auto; padding: 12px 16px 80px; }
 .progress { height: 10px; background: #f1e6d3; border-radius: 99px; overflow: hidden; margin: 6px 0 2px; }
 .progress i { display: block; height: 100%; background: var(--ok); }
 .ubtns { display: flex; flex-direction: column; gap: 8px; }
+/* 小節按鈕（對齊課本小節，點了只練那一節） */
+.secs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.sec { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: #eef3fd; border: 1.5px solid #c6d2e3; color: var(--ink, #333); text-decoration: none; font-size: 15px; }
+.sec i { font-style: normal; font-weight: 700; color: var(--blue); font-size: 13px; }
+.sec:active { background: #dbe6fb; }
+.unit.review { background: #fff8e6; border-color: #f3d27a; }
+.unit.review .unum { background: var(--ok); font-size: 26px; }
+.talls, .books { display: block; margin: 6px 0; }
 @media (max-width: 600px) { .unit { flex-wrap: wrap; } .ubtns { flex-direction: row; width: 100%; } .ubtns .btn { flex: 1; } }
 
 .card { background: var(--card); border-radius: var(--radius); padding: 18px; border: 2px solid var(--line); margin-bottom: 14px; }
@@ -387,3 +395,9 @@ canvas.hand.active { border-color: var(--pri); box-shadow: 0 0 0 3px #ffe2b8; }
 .exam-review .erow.pd .eno { background: #9aa7b8; }
 .exam-review .eq { font-size: 20px; line-height: 1.9; flex: 1; min-width: 0; }
 .exam-review .ea { font-size: 18px; margin-top: 4px; }
+
+/* 日曆（一下 7-1 認識日曆） */
+.daypage { display: block; width: 130px; margin: 8px auto; border: 3px solid #d93025; border-radius: 10px; background: #fff; text-align: center; overflow: hidden; }
+.dp-m { background: #d93025; color: #fff; font-size: 20px; padding: 2px 0; }
+.dp-d { font-size: 56px; font-weight: 800; line-height: 1.2; }
+.dp-w { font-size: 18px; padding-bottom: 6px; }
