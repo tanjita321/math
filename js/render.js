@@ -270,8 +270,24 @@
   const txt = p => zy.on ? zyText(p) : esc(p).replace(/\n/g, '<br>');
 
   // 把題目裡的 {{...}} 轉成圖；blankFn 用來產生填空格
-  function rich(text, blankFn) {
-    let bi = 0;
+  // 只有注音（直排）：給「看注音寫國字」的格子、看圖選注音的選項用
+  function zyOnly(r, cls = '') {
+    r = String(r).trim();
+    const neutral = r[0] === '˙', body = neutral ? r.slice(1) : r;
+    const tone = /[ˊˇˋ]$/.test(body) ? body.slice(-1) : '';
+    const syms = Array.from(tone ? body.slice(0, -1) : body);
+    return `<span class="zponly ${cls}">${neutral ? '<i class="zn">˙</i>' : ''}<span class="zs">${syms.map(x => `<b>${esc(x)}</b>`).join('')}${tone ? `<i class="zt">${tone}</i>` : ''}</span></span>`;
+  }
+  // 注音詞（多個音節用空白分開）：{{zy:ㄒㄧㄥ ㄒㄧㄥ}}
+  const zyWord = arg => '<span class="zyword">' + String(arg).split(/\s+/).filter(Boolean).map(r => zyOnly(r)).join('') + '</span>';
+  // 手寫格子（家長區、成績頁顯示用的靜態樣子；練習時由 handFn 換成可以寫的畫布）
+  function handStatic(kind, arg) {
+    if (kind === 'hz') return `<span class="hslot hz"><span class="hbox"></span>${zyOnly(arg, 'hzy')}</span>`;
+    if (kind === 'hp') return `<span class="hslot hp"><span class="hgiven">${esc(arg)}</span><span class="hbox tall"></span></span>`;
+    return `<span class="hslot hw"><span class="hbox wide" style="--n:${Math.min(+arg || 2, 8)}"></span></span>`;
+  }
+  function rich(text, blankFn, handFn) {
+    let bi = 0, hi = 0;
     const parts = String(text).split(/(\{\{[^}]*\}\}|\{\})/);
     return parts.map(p => {
       if (p === '{}') return blankFn ? blankFn(bi++) : '（　）';
@@ -303,6 +319,11 @@
         case 'pgraph': return pgraphHTML(arg);
         case 'hgrid': return hgridHTML(a[0], a[1], a[2]);
         case 'shelf': return shelfHTML(arg);
+        case 'hz': case 'hp': case 'hw': return handFn ? handFn(kind, arg, hi++) : handStatic(kind, arg);
+        case 'nz': return `<span class="nz">${esc(arg)}</span>`;
+        case 'zy': return zyWord(arg);
+        case 'big': return `<span class="bigword">${txt(arg)}</span>`;
+        case 'passage': return `<div class="passage">${txt(arg)}</div>`;
         default: return esc(p);
       }
     }).join('');
@@ -354,6 +375,7 @@
       this.tapStamp = opts.tapStamp || 0;          // 點一下（沒有拖曳）就蓋一個這麼大半徑的 ○（滑鼠也好畫）
       this.scaleOnResize = !!opts.scaleOnResize;   // 畫布變寬變窄時，筆跡跟著縮放（圈圈題的圖會跟著縮放）
       this.decorate = opts.decorate || null;       // 畫完筆跡後再加上的標示（例如認出來的 ○ 塗上淡色）
+      this.bg = opts.bg || null;                   // 筆跡下面的底圖（例如田字格）
       const down = e => {
         if (e.pointerType === 'pen') this.penSeen = true;
         if (this.penSeen && e.pointerType === 'touch') return;
@@ -418,6 +440,7 @@
         x.strokeStyle = '#d7e3f4'; x.lineWidth = 1; x.setLineDash([6, 6]);
         x.beginPath(); x.moveTo(0, this.h / 2); x.lineTo(this.w, this.h / 2); x.stroke(); x.setLineDash([]);
       }
+      if (this.bg) { x.save(); this.bg(x, this.w, this.h); x.restore(); }
       for (const s of this.strokes) this.path(s);
       if (this.decorate) { x.save(); this.decorate(x, this); x.restore(); }
     }
@@ -441,6 +464,7 @@
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
       x.scale(s, s);
       if (bg) { x.save(); bg(x); x.restore(); }
+      else if (this.bg) { x.save(); this.bg(x, this.w, this.h); x.restore(); }
       x.strokeStyle = '#1f2d5a'; x.lineWidth = this.lineWidth; x.lineCap = 'round'; x.lineJoin = 'round';
       for (const st of this.strokes) { x.beginPath(); x.moveTo(st[0].x, st[0].y); st.forEach(p => x.lineTo(p.x, p.y)); if (st.length === 1) x.lineTo(st[0].x + .1, st[0].y); x.stroke(); }
       return c.toDataURL('image/png');
@@ -448,5 +472,5 @@
     destroy() { this.ro.disconnect(); }
   }
 
-  window.R = { esc, rich, zy, zyText, plain, speak, beep, clockSVG, shapeSVG, solidSVG, coinsSVG, HandCanvas };
+  window.R = { esc, rich, zy, zyText, zyOnly, plain, speak, beep, clockSVG, shapeSVG, solidSVG, coinsSVG, HandCanvas };
 })();

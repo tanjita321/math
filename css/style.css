@@ -326,3 +326,38 @@ canvas.hand.drawpad { height: min(34vh, 260px); }
 .mitem svg.gridbar, .mitem svg.measure, .mitem svg.tenframe, .mitem svg.tens { max-width: 100%; height: auto; }
 .mitem svg.tens { max-height: 130px; }
 .ans .aline { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; }
+
+/* ---------- 科目選擇（v1.11） ---------- */
+.subjects { display: flex; justify-content: center; gap: 14px; margin: 0 0 18px; }
+.subj { display: flex; align-items: center; gap: 8px; font: inherit; font-size: 28px; font-weight: 800; padding: 10px 26px; border-radius: 999px; border: 3px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+.subj .sicon { font-size: 30px; }
+.subj.on { background: var(--pri); border-color: var(--pri); color: #fff; box-shadow: 0 4px 0 #f0c27a; }
+.dots i.pd { background: #9aa7b8; }
+.feedback.pend { background: #eef3fb; color: #2c4a7a; }
+.feedback.pend .ans { color: var(--ink); }
+
+/* ---------- 國語：注音、手寫格子 ---------- */
+.zponly { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; vertical-align: middle; font-weight: 400; color: #3c3c50; line-height: 1; }
+.zyword { display: inline-flex; gap: .35em; vertical-align: middle; font-size: 1em; padding: 0 .15em; }
+.zyword .zponly { font-size: .8em; }
+.opt .zyword .zponly { font-size: 1.3em; }
+.opt .zyword { gap: .6em; }
+.nz { font-size: 1.25em; font-weight: 700; padding: 0 .1em; color: #b3261e; }
+.bigword { font-size: 1.5em; font-weight: 800; }
+.qtext.ctext { line-height: 2.4; }
+.hslot { display: inline-flex; align-items: center; vertical-align: middle; margin: 4px 4px; gap: 2px; }
+canvas.hand.hcell { width: 108px; height: 108px; border-radius: 6px; border: 3px solid #7aa7dd; }
+canvas.hand.hzbox { width: 64px; height: 150px; border-radius: 6px; border: 3px solid #7aa7dd; }
+canvas.hand.hrow { width: min(calc(var(--c) * 86px), 92vw - 70px); aspect-ratio: var(--c) / var(--r); height: auto; border-radius: 6px; border: 3px solid #7aa7dd; }
+canvas.hand.active { border-color: var(--pri); box-shadow: 0 0 0 3px #ffe2b8; }
+.locked canvas.hand { pointer-events: none; opacity: .9; }
+.hslot .hzy { font-size: 22px; margin-left: 3px; margin-right: .7em; }
+.hgiven { font-weight: 700; line-height: 1; }
+.qtext.ctext .hslot .hgiven { font-size: 52px; }
+.hbox { display: inline-block; width: 1.6em; height: 1.6em; border: 2px solid #7aa7dd; border-radius: 4px; background: #fff; vertical-align: middle; }
+.hbox.tall { width: .8em; height: 2em; }
+.hbox.wide { width: calc(var(--n) * 1.3em); height: 1.3em; }
+.hslot.hp .hgiven { font-size: 1.1em; }
+.passage { background: #fffaf0; border: 2px dashed #f0c27a; border-radius: 14px; padding: 8px 14px; margin-bottom: 10px; }
+@media (max-width: 600px) { canvas.hand.hcell { width: 88px; height: 88px; } .subj { font-size: 22px; padding: 8px 18px; } }
+.rg .zyword { font-size: 1.5em; }

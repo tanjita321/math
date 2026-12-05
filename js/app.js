@@ -1,12 +1,21 @@
-/* 數學練習：主程式（名稱與稱呼在 js/site.js） */
+/* 練習簿主程式：數學、國語（名稱與稱呼在 js/site.js） */
 (function () {
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const { esc, rich } = R;
   const app = $('#app');
   const ROUND = 10;
-  const TYPE_NAME = { tf: '是非題', choice: '選擇題', fill: '填空題', match: '連連看', order: '排順序', write: '手寫算式', draw: '畫圖算算看', ring: '十個一圈' };
+  const TYPE_NAME = { tf: '是非題', choice: '選擇題', fill: '填空題', match: '連連看', order: '排順序', write: '手寫算式', draw: '畫圖算算看', ring: '十個一圈', hand: '手寫題' };
   const banks = {};
+  // 科目：數學 GRADES、國語 CGRADES（在 data/grades.js）
+  const SUBJ_KEY = 'qm_subject';
+  const SUBJECTS = [{ id: 'math', name: '數學', icon: '🧮', list: () => GRADES }, { id: 'chinese', name: '國語', icon: '📖', list: () => window.CGRADES || [] }];
+  const allGrades = () => GRADES.concat(window.CGRADES || []);
+  const findGrade = gid => allGrades().find(x => x.id === gid);
+  const subjOf = gid => (window.CGRADES || []).some(x => x.id === gid) ? 'chinese' : 'math';
+  const curSubj = () => { try { return localStorage.getItem(SUBJ_KEY) || 'math'; } catch (e) { return 'math'; } };
+  // 手寫題（國字、注音、造句）要家長判，還沒判之前不算錯
+  const isWrong = s => !!s && !s.last.correct && !s.last.pending;
 
   function deviceName() {
     const ua = navigator.userAgent;
@@ -38,7 +47,7 @@
   const ZY_KEY = 'qm_zhuyin';
   const zyMode = () => { try { return localStorage.getItem(ZY_KEY) || 'auto'; } catch (e) { return 'auto'; } };
   const Z = t => R.zy.on ? '<span class="zw">' + R.zyText(t) + '</span>' : esc(t);   // 給孩子看的提示文字：開注音時也加注音
-  const zyFor = gid => { const m = zyMode(); return m === 'on' || (m === 'auto' && /^[12][ab]$/.test(gid || '')); };
+  const zyFor = gid => { const m = zyMode(); return m === 'on' || (m === 'auto' && /^c?[12][ab]$/.test(gid || '')); };
 
   function renderNet() {
     const n = $('#net');
@@ -54,9 +63,11 @@
   /* ---------------- 首頁 ---------------- */
   function viewHome() {
     R.zy.on = zyMode() !== 'off';
+    const sj = SUBJECTS.find(x => x.id === curSubj()) || SUBJECTS[0];
     app.innerHTML = `
       <section class="hero"><h1>${Z(SITE.hello)}</h1></section>
-      <div class="grades">${GRADES.map(g => `
+      <div class="subjects">${SUBJECTS.map(x => `<button class="subj ${x.id === sj.id ? 'on' : ''}" data-s="${x.id}"><span class="sicon">${x.icon}</span>${Z(x.name)}</button>`).join('')}</div>
+      <div class="grades">${sj.list().map(g => `
         <a class="grade ${g.ready ? '' : 'soon'}" ${g.ready ? `href="#/g/${g.id}"` : ''}>
           <span class="gname">${Z(g.name)}</span><span class="gfull">${Z(g.full)}</span>
           ${g.ready ? '' : `<span class="tag">${Z('準備中')}</span>`}
@@ -67,11 +78,13 @@
         <button class="btn" id="homeHelp">${Z('📖 使用說明')}</button>
       </div>`;
     $('#homeHelp').onclick = () => Help.open('start');
+    $$('.subj').forEach(b => b.onclick = () => { try { localStorage.setItem(SUBJ_KEY, b.dataset.s); } catch (e) { } viewHome(); });
   }
 
   /* ---------------- 單元列表 ---------------- */
   async function viewGrade(gid) {
-    const g = GRADES.find(x => x.id === gid);
+    const g = findGrade(gid);
+    if (g) { try { localStorage.setItem(SUBJ_KEY, subjOf(gid)); } catch (e) { } }
     if (!g || !g.ready) return viewMsg('這一冊還在準備中喔！');
     R.zy.on = zyFor(gid);
     app.innerHTML = '<p class="loading">載入中…</p>';
@@ -80,14 +93,14 @@
     const L = Store.latestByQ();
     const cards = bank.units.map((u, i) => {
       const total = u.questions.length;
-      let done = 0, right = 0, wrong = 0;
-      u.questions.forEach(q => { const s = L[q.id]; if (s) { done++; s.last.correct ? right++ : wrong++; } });
+      let done = 0, right = 0, wrong = 0, pend = 0;
+      u.questions.forEach(q => { const s = L[q.id]; if (s) { done++; s.last.correct ? right++ : s.last.pending ? pend++ : wrong++; } });
       const pct = Math.round(done / total * 100);
       return `<div class="unit">
         <div class="unum">${i + 1}</div>
         <div class="uinfo"><b>${Z(u.title)}</b><small>${Z(u.desc || '')}</small>
           <div class="progress"><i style="width:${pct}%"></i></div>
-          <small>${Z(`做過 ${done}/${total} 題・目前答對 ${right} 題`)}${wrong ? `・<span class="bad">${Z(`待加強 ${wrong} 題`)}</span>` : ''}</small></div>
+          <small>${Z(`做過 ${done}/${total} 題・目前答對 ${right} 題`)}${pend ? `・${Z(`等爸媽看 ${pend} 題`)}` : ''}${wrong ? `・<span class="bad">${Z(`待加強 ${wrong} 題`)}</span>` : ''}</small></div>
         <div class="ubtns">
           <a class="btn primary" href="#/play/${gid}/${u.id}/new">${Z(done < total ? '開始練習' : '再練一次')}</a>
           ${wrong ? `<a class="btn" href="#/play/${gid}/${u.id}/wrong">${Z('錯題重練')}</a>` : ''}
@@ -95,7 +108,7 @@
     }).join('');
     app.innerHTML = `
       <div class="crumb"><a href="#/">← ${Z('回首頁')}</a></div>
-      <h1>${Z(g.full)}</h1>
+      <h1>${Z((subjOf(gid) === 'chinese' ? '國語 ' : '數學 ') + g.full)}</h1>
       <div class="mixed"><a class="btn big primary" href="#/play/${gid}/all/mix">${Z(`🎲 綜合測驗（隨機 ${ROUND} 題）`)}</a></div>
       <div class="units">${cards}</div>`;
   }
@@ -107,18 +120,18 @@
     const L = Store.latestByQ();
     let pool = [];
     bank.units.forEach(u => { if (unitId === 'all' || u.id === unitId) u.questions.forEach(q => pool.push({ q, u })); });
-    if (mode === 'wrong') return shuffle(pool.filter(x => L[x.q.id] && !L[x.q.id].last.correct)).slice(0, ROUND);
+    if (mode === 'wrong') return shuffle(pool.filter(x => isWrong(L[x.q.id]))).slice(0, ROUND);
     const u = bank.units.find(x => x.id === unitId);
     const mix = (u && u.mix) || MIX_DEFAULT;
     if (mode === 'mix') return byMix(shuffle(pool), mix, ROUND);
     const fresh = shuffle(pool.filter(x => !L[x.q.id]));
-    const wrong = shuffle(pool.filter(x => L[x.q.id] && !L[x.q.id].last.correct));
-    const old = pool.filter(x => L[x.q.id] && L[x.q.id].last.correct).sort((a, b) => L[a.q.id].last.ts - L[b.q.id].last.ts);
+    const wrong = shuffle(pool.filter(x => isWrong(L[x.q.id])));
+    const old = pool.filter(x => L[x.q.id] && !isWrong(L[x.q.id])).sort((a, b) => L[a.q.id].last.ts - L[b.q.id].last.ts);
     return byMix(fresh.concat(wrong, old), mix, ROUND);
   }
   /* 題型比例：每個單元在題庫裡設定 mix（例如每 10 題 1 連連看、1 畫圖、2 是非…），
      照比例抽題；某一種題型不夠時，用其他題型補滿。cands 已照「沒寫過 → 答錯過 → 很久沒寫」排好。 */
-  const CAT = { match: 'match', draw: 'draw', ring: 'draw', tf: 'tf', choice: 'choice', order: 'choice', fill: 'fill', write: 'write' };
+  const CAT = { match: 'match', draw: 'draw', ring: 'draw', tf: 'tf', choice: 'choice', order: 'choice', fill: 'fill', write: 'write', hand: 'hand' };
   const MIX_DEFAULT = { match: 1, draw: 1, tf: 2, choice: 2, fill: 2, write: 2 };
   function byMix(cands, mix, n) {
     const total = Object.values(mix).reduce((a, b) => a + b, 0) || 1;
@@ -135,7 +148,8 @@
 
   let session = null;
   async function viewPlay(gid, unitId, mode) {
-    const g = GRADES.find(x => x.id === gid);
+    const g = findGrade(gid);
+    if (!g) return viewMsg('找不到這一冊');
     let bank;
     try { bank = await loadBank(g); } catch (e) { return viewMsg(e.message); }
     const list = pickQuestions(bank, unitId, mode);
@@ -148,7 +162,8 @@
 
   // 單題預覽：#/q/1a/題號（家長檢查題目用）
   async function viewOne(gid, qid) {
-    const g = GRADES.find(x => x.id === gid);
+    const g = findGrade(gid);
+    if (!g) return viewMsg('找不到這一冊');
     let bank;
     try { bank = await loadBank(g); } catch (e) { return viewMsg(e.message); }
     for (const u of bank.units) for (const q of u.questions) if (q.id === qid) {
@@ -173,9 +188,9 @@
     if (s.ctrl && s.ctrl.destroy) s.ctrl.destroy();
     app.innerHTML = `
       <div class="crumb"><a href="#/g/${s.gid}">← ${Z(s.title)}</a>
-        <span class="dots">${s.list.map((_, k) => `<i class="${k < s.i ? (s.results[k] ? 'ok' : 'no') : k === s.i ? 'cur' : ''}"></i>`).join('')}</span></div>
+        <span class="dots">${s.list.map((_, k) => `<i class="${k < s.i ? (s.results[k] === 'p' ? 'pd' : s.results[k] ? 'ok' : 'no') : k === s.i ? 'cur' : ''}"></i>`).join('')}</span></div>
       <div class="card" id="card">
-        <div class="qhead"><span class="qtype">${Z(TYPE_NAME[q.type] || '')}</span><span class="qno">${Z(`第 ${s.i + 1} / ${s.list.length} 題`)}</span>
+        <div class="qhead"><span class="qtype">${Z(q.tn || TYPE_NAME[q.type] || '')}</span><span class="qno">${Z(`第 ${s.i + 1} / ${s.list.length} 題`)}</span>
           <button class="btn ghost speak" id="speak" title="唸題目">🔊</button></div>
         <div class="qbody" id="qbody"></div>
         <div class="feedback hidden" id="fb"></div>
@@ -192,12 +207,14 @@
     ctrl.lock && ctrl.lock();
     const fb = $('#fb');
     fb.classList.remove('hidden');
-    fb.className = 'feedback ' + (r.correct ? 'ok' : 'no');
-    fb.innerHTML = r.correct
+    fb.className = 'feedback ' + (r.pending ? 'pend' : r.correct ? 'ok' : 'no');
+    fb.innerHTML = r.pending
+      ? `<div class="big-mark">📝</div><div>${Z('寫好了！請爸爸媽媽看看寫得對不對。')}<br>${Z('參考答案：')}<span class="ans">${r.answerHtml}</span></div>`
+      : r.correct
       ? `<div class="big-mark">⭕</div><div>${Z('答對了！')}${r.note ? '<br><small>' + esc(r.note) + '</small>' : ''}</div>`
       : `<div class="big-mark">✖️</div><div>${Z('再想想看喔！')}<br>${Z('正確答案：')}<span class="ans">${r.answerHtml}</span></div>`;
-    R.beep(r.correct);
-    s.results[s.i] = r.correct;
+    if (!r.pending) R.beep(r.correct);
+    s.results[s.i] = r.pending ? 'p' : r.correct;
     const btn = $('#check');
     btn.innerHTML = s.i + 1 < s.list.length ? Z('下一題') + ' →' : Z('看成績') + ' 🎉';
     btn.disabled = false;
@@ -207,7 +224,7 @@
       aid: uid(), qid: q.id, grade: s.gid, unit: u.id, type: q.type, ts: Date.now(), device: deviceName(),
       correct: r.correct, given: r.given, ...(r.extra || {}),
       // 記下這次實際出的題目內容（數字每次不一樣），家長區才看得到當次的題目
-      ...(q.vi !== undefined ? {
+      ...(q.type === 'hand' ? { qtext: q.q, ans: q.a, vi: q.vi } : q.vi !== undefined ? {
         vi: q.vi, qtext: q.q,
         ...(q.type === 'choice' ? { opts: q.opts } : {}),
         ...(q.type === 'match' ? { left: q.left, right: q.right } : {}),
@@ -218,8 +235,8 @@
   }
 
   function showSummary() {
-    const s = session, n = s.results.filter(Boolean).length, t = s.list.length;
-    const stars = n === t ? 3 : n >= t * 0.7 ? 2 : n >= t * 0.4 ? 1 : 0;
+    const s = session, pd = s.results.filter(x => x === 'p').length, n = s.results.filter(x => x === true).length, t = s.list.length - pd;
+    const stars = !t ? 3 : n === t ? 3 : n >= t * 0.7 ? 2 : n >= t * 0.4 ? 1 : 0;
     const wrongs = s.list.filter((_, k) => !s.results[k]);
     const L = Store.latestByQ();
     let left = 0;
@@ -227,7 +244,8 @@
     app.innerHTML = `
       <div class="card summary">
         <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
-        <h1>${Z(`答對 ${n} / ${t} 題`)}</h1>
+        <h1>${Z(t ? `答對 ${n} / ${t} 題` : '全部寫完了！')}</h1>
+        ${pd ? `<p>${Z(`還有 ${pd} 題手寫的字，請爸爸媽媽到家長區看看。`)}</p>` : ''}
         <p>${Z(stars === 3 ? '全部答對，好厲害！' : stars >= 2 ? '很棒喔！再加油一點點！' : '沒關係，多練習就會越來越好！')}</p>
         <p class="hint">${Z(left ? `這個範圍還有 ${left} 題沒寫過，「再練一回」會先出這些題。` : '這個範圍的題目都寫過了，再練會先出答錯的，再出比較久沒寫的。')}</p>
         ${wrongs.length ? `<div class="wrong-list"><b>${Z('要再練習的題目：')}</b>${wrongs.map(x => `<div class="wq">${rich((x.vq || x.q).q)}</div>`).join('')}</div>` : ''}
@@ -607,7 +625,79 @@
       destroy: () => { hc.destroy(); ro.disconnect(); },
     };
   }
-  const TYPES = { tf, choice, fill, match, order, write, draw, ring };
+  /* ---------- 國語手寫題：看注音寫國字、看國字寫注音、造詞、造句 ----------
+     題目裡的 {{hz:ㄩˊ}} 是寫國字的田字格（旁邊印注音），{{hp:魚}} 是國字旁邊寫注音的直格，
+     {{hw:4}} 是一排 4 個格子（造詞、造句）。電腦不認字，存下筆跡給家長在家長區判對錯。 */
+  function tianBg(cols, rows, cross = true) {
+    return (x, w, h) => {
+      const cw = w / cols, ch = h / rows;
+      x.strokeStyle = '#9fc0e8'; x.lineWidth = 1.2;
+      for (let i = 1; i < cols; i++) { x.beginPath(); x.moveTo(i * cw, 0); x.lineTo(i * cw, h); x.stroke(); }
+      for (let j = 1; j < rows; j++) { x.beginPath(); x.moveTo(0, j * ch); x.lineTo(w, j * ch); x.stroke(); }
+      if (!cross) return;
+      x.strokeStyle = '#d3e2f5'; x.setLineDash([5, 5]);
+      for (let i = 0; i < cols; i++) { x.beginPath(); x.moveTo((i + .5) * cw, 0); x.lineTo((i + .5) * cw, h); x.stroke(); }
+      for (let j = 0; j < rows; j++) { x.beginPath(); x.moveTo(0, (j + .5) * ch); x.lineTo(w, (j + .5) * ch); x.stroke(); }
+      x.setLineDash([]);
+    };
+  }
+  const isZy = t => /^[ㄅ-ㄩˊˇˋ˙ ]+$/.test(String(t));
+  const ansShow = a => [].concat(a).map(x => isZy(x) ? rich(`{{zy:${x}}}`) : esc(x)).join('、');
+  function hand(q, el, changed) {
+    let locked = false, active = 0;
+    const html = rich(q.q, null, (kind, arg, i) => {
+      if (kind === 'hz') return `<span class="hslot hz"><canvas class="hand hcell" data-h="${i}"></canvas>${R.zyOnly(arg, 'hzy')}</span>`;
+      if (kind === 'hp') return `<span class="hslot hp"><span class="hgiven">${esc(arg)}</span><canvas class="hand hzbox" data-h="${i}"></canvas></span>`;
+      const n = Math.max(1, +arg || 2), cols = Math.min(n, 8), rows = Math.ceil(n / cols);
+      return `<span class="hslot hw"><canvas class="hand hrow" data-h="${i}" data-c="${cols}" data-r="${rows}" style="--c:${cols};--r:${rows}"></canvas></span>`;
+    });
+    el.innerHTML = `<div class="qtext ctext">${html}</div>
+      <p class="hint">${Z('在格子裡寫字，寫好按「對答案」。')}</p>
+      <div class="pad-tools small"><button class="btn" id="hundo">${Z('↩️ 擦一筆')}</button><button class="btn" id="hclr">${Z('🧽 擦掉這一格')}</button></div>`;
+    const slots = $$('canvas[data-h]', el).map(cv => {
+      const k = +cv.dataset.h;
+      const isRow = cv.classList.contains('hrow'), isZ = cv.classList.contains('hzbox');
+      const hc = new R.HandCanvas(cv, {
+        guides: false, lineWidth: isZ ? 3 : isRow ? 3.5 : 4.5,
+        bg: isZ ? tianBg(1, 1, false) : isRow ? tianBg(+cv.dataset.c, +cv.dataset.r) : tianBg(1, 1),
+        onChange: () => changed(),
+      });
+      cv.addEventListener('pointerdown', () => { active = k; slots.forEach((s, j) => s.cv.classList.toggle('active', j === k)); });
+      return { cv, hc };
+    });
+    if (slots[0]) slots[0].cv.classList.add('active');
+    const cur = () => slots[active] || slots[0];
+    $('#hundo', el).onclick = () => { if (!locked && cur()) cur().hc.undo(); };
+    $('#hclr', el).onclick = () => { if (!locked && cur()) cur().hc.clear(); };
+    // 把所有格子的筆跡拼成一張圖，給家長看
+    function composite() {
+      const pad = 12; let W = pad, H = 0;
+      slots.forEach(s => { W += s.hc.w + pad; H = Math.max(H, s.hc.h); });
+      H += 2 * pad;
+      const k = Math.min(1, 700 / W), c = document.createElement('canvas');
+      c.width = Math.round(W * k); c.height = Math.round(H * k);
+      const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k);
+      let ox = pad;
+      for (const s of slots) {
+        const { w, h } = s.hc;
+        x.save(); x.translate(ox, pad);
+        x.strokeStyle = '#7aa7dd'; x.lineWidth = 2; x.strokeRect(0, 0, w, h);
+        if (s.hc.bg) { x.save(); s.hc.bg(x, w, h); x.restore(); }
+        x.strokeStyle = '#1f2d5a'; x.lineWidth = s.hc.lineWidth; x.lineCap = 'round'; x.lineJoin = 'round';
+        for (const st of s.hc.strokes) { x.beginPath(); x.moveTo(st[0].x, st[0].y); st.forEach(p => x.lineTo(p.x, p.y)); if (st.length === 1) x.lineTo(st[0].x + .1, st[0].y); x.stroke(); }
+        x.restore(); ox += w + pad;
+      }
+      return c.toDataURL('image/png');
+    }
+    return {
+      ready: () => slots.length > 0 && slots.every(s => !s.hc.isEmpty()),
+      grade: () => ({ correct: false, pending: true, given: '（手寫）', answerHtml: ansShow(q.a), extra: { pending: true, img: composite() } }),
+      lock: () => { locked = true; el.classList.add('locked'); },
+      destroy: () => slots.forEach(s => s.hc.destroy()),
+    };
+  }
+  const TYPES = { tf, choice, fill, match, order, write, draw, ring, hand };
 
   /* ---------------- 手寫/按鍵輸入板 ---------------- */
   const pad = $('#pad');
@@ -743,18 +833,18 @@
       return;
     }
     const allQ = {};
-    for (const g of GRADES.filter(g => g.ready)) {
+    for (const g of allGrades().filter(g => g.ready)) {
       try { const bk = await loadBank(g); bk.units.forEach(u => u.questions.forEach(q => allQ[q.id] = { q, u, g })); } catch (e) { }
     }
     const atts = Store.data.attempts.slice().sort((x, y) => y.ts - x.ts);
     const pendingN = atts.filter(a => a.pending).length;
     // 各單元統計
     const stat = {};
-    atts.forEach(a => { const k = a.grade + '/' + a.unit; stat[k] = stat[k] || { n: 0, ok: 0 }; stat[k].n++; if (a.correct) stat[k].ok++; });
+    atts.forEach(a => { if (a.pending) return; const k = a.grade + '/' + a.unit; stat[k] = stat[k] || { n: 0, ok: 0 }; stat[k].n++; if (a.correct) stat[k].ok++; });
     let table = '';
-    for (const g of GRADES.filter(g => g.ready)) {
+    for (const g of allGrades().filter(g => g.ready)) {
       const bk = banks[g.id]; if (!bk) continue;
-      table += bk.units.map(u => { const s = stat[g.id + '/' + u.id] || { n: 0, ok: 0 }; return `<tr><td>${g.name}</td><td>${esc(u.title)}</td><td>${s.n}</td><td>${s.n ? Math.round(s.ok / s.n * 100) + '%' : '-'}</td><td>${s.n ? `<button class="btn mini del" data-unit="${g.id}/${u.id}">清除</button>` : ''}</td></tr>`; }).join('');
+      table += bk.units.map(u => { const s = stat[g.id + '/' + u.id] || { n: 0, ok: 0 }; return `<tr><td>${subjOf(g.id) === 'chinese' ? '國語' : '數學'}${g.name}</td><td>${esc(u.title)}</td><td>${s.n}</td><td>${s.n ? Math.round(s.ok / s.n * 100) + '%' : '-'}</td><td>${s.n ? `<button class="btn mini del" data-unit="${g.id}/${u.id}">清除</button>` : ''}</td></tr>`; }).join('');
     }
     const shown = atts.filter(a => parentFilter === 'all' || (parentFilter === 'wrong' && !a.correct) || (parentFilter === 'pending' && a.pending)).slice(0, 150);
     const fmt = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -766,7 +856,7 @@
         <button class="btn" id="resync">🔄 重新同步</button></p>`}
         <p><button class="btn mini" id="parentHelp">📖 家長區怎麼用？紀錄存在哪？</button></p>
         <p class="zyset">題目注音：${[['auto', '自動（一、二年級有）'], ['on', '一律顯示'], ['off', '一律不顯示']].map(([k, t]) => `<button class="btn mini ${zyMode() === k ? 'primary' : ''}" data-zy="${k}">${t}</button>`).join(' ')}</p>
-        <p>共作答 ${atts.length} 次。手寫算式或畫圖需要家長確認的有 <b>${pendingN}</b> 題。</p>
+        <p>共作答 ${atts.length} 次。手寫算式、畫圖、國語手寫字需要家長確認的有 <b>${pendingN}</b> 題（確認前不算進正確率）。</p>
         <table class="stat"><tr><th>冊</th><th>單元</th><th>作答次數</th><th>正確率</th><th></th></tr>${table}</table>
         <p><button class="btn danger del" data-all="1">🗑 清除全部作答紀錄</button></p>
       </div>
@@ -779,6 +869,7 @@
         const info = allQ[a.qid];
         const qtext = a.qtext ? rich(a.qtext) : info ? rich(info.q.q) : esc(a.qid);
         let given = esc(a.given);
+        const ansHtml = [].concat(a.ans === undefined ? [] : a.ans).map(x => /^[\u3105-\u3129ˊˇˋ˙ ]+$/.test(x) ? rich(`{{zy:${x}}}`) : esc(x)).join('、');
         const opts = a.opts || (info && info.q.opts);
         if (info && info.q.type === 'choice' && opts && a.given !== undefined && opts[a.given] !== undefined) given = rich(opts[a.given]);
         if (a.type === 'match' && a.left && a.right) {
@@ -788,14 +879,14 @@
         return `<div class="rec ${a.correct ? 'ok' : 'no'}">
           <div class="rmeta">${fmt(a.ts)}・${esc(a.device || '')}・${info ? esc(info.u.title) : ''}・${TYPE_NAME[a.type] || ''}</div>
           <div class="rq">${qtext}</div>
-          <div class="rg">${esc(SITE.kid)}的答案：<b>${given}</b> ${a.correct ? '⭕' : '❌'}${!a.correct && a.ans !== undefined && a.type !== 'tf' ? `（正確答案：${esc([].concat(a.ans).join('、'))}）` : ''}
+          <div class="rg">${esc(SITE.kid)}的答案：<b>${given}</b> ${a.type === 'hand' ? `${a.pending ? '' : a.correct ? '⭕' : '❌'}<br>參考答案：${ansHtml}` : `${a.correct ? '⭕' : '❌'}${!a.correct && a.ans !== undefined && a.type !== 'tf' ? `（正確答案：${ansHtml}）` : ''}`}
             ${a.formula !== undefined ? `<br>電腦讀到的算式：<b>${esc(a.formula || '（讀不出來）')}</b> ${a.fok === true ? '✔' : '⚠️'}` : ''}
             ${a.type === 'draw' ? `<br>電腦數到的 ○：<b>${esc(a.dcount)} 個</b>${a.dcross ? `，劃掉 ${esc(a.dcross)} 個` : ''}` : ''}
             ${a.type === 'ring' ? `<br>電腦看到的圈：<b>${esc(a.rings)}</b>（每圈圈住幾個）` : ''}
             ${a.pending ? '<span class="tag warn">待確認</span>' : ''}${a.reviewed ? '<span class="tag">家長已改判</span>' : ''}</div>
-          ${a.img && !a.img.startsWith('data:') ? `<img class="rimg" src="${esc(a.img)}" loading="lazy" alt="手寫算式">` : a.img ? `<img class="rimg" src="${a.img}" alt="手寫算式">` : ''}
+          ${a.img && !a.img.startsWith('data:') ? `<img class="rimg" src="${esc(a.img)}" loading="lazy" alt="手寫">` : a.img ? `<img class="rimg" src="${a.img}" alt="手寫">` : ''}
           ${a.img2 && !a.img2.startsWith('data:') ? `<img class="rimg" src="${esc(a.img2)}" loading="lazy" alt="畫的圖">` : a.img2 ? `<img class="rimg" src="${a.img2}" alt="畫的圖">` : ''}
-          ${['write', 'fill', 'draw', 'ring'].includes(a.type) ? `<div class="rbtns"><button class="btn" data-aid="${esc(a.aid)}" data-c="1">判為對 ⭕</button><button class="btn" data-aid="${esc(a.aid)}" data-c="0">判為錯 ❌</button></div>` : ''}
+          ${['write', 'fill', 'draw', 'ring', 'hand'].includes(a.type) ? `<div class="rbtns"><button class="btn" data-aid="${esc(a.aid)}" data-c="1">判為對 ⭕</button><button class="btn" data-aid="${esc(a.aid)}" data-c="0">判為錯 ❌</button></div>` : ''}
           <div class="rbtns"><button class="btn mini del" data-one="${esc(a.aid)}">🗑 刪除這筆</button></div>
         </div>`;
       }).join('') || '<p class="msg">還沒有紀錄</p>'}</div>`;

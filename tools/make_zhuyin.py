@@ -43,6 +43,7 @@ PHRASES = {
     '差不多': 'ㄔㄚ ㄅㄨˋ ㄉㄨㄛ', '重新': 'ㄔㄨㄥˊ ', '重複': 'ㄔㄨㄥˊ ', '重疊': 'ㄔㄨㄥˊ ',
     '樂園': 'ㄌㄜˋ ', '音樂': ' ㄩㄝˋ', '地方': 'ㄉㄧˋ ㄈㄤ', '好玩': 'ㄏㄠˇ ', '愛好': ' ㄏㄠˋ', '好奇': 'ㄏㄠˋ ',
     '睡覺': ' ㄐㄧㄠˋ', '一年一班': 'ㄧˋ  ㄧˋ ', '一年二班': 'ㄧˋ   ', '教電腦': 'ㄐㄧㄠ  ', '家長': ' ㄓㄤˇ',
+    '量詞': 'ㄌㄧㄤˋ ',
     '只有': 'ㄓˇ ', '倒水': 'ㄉㄠˋ ', '倒下': 'ㄉㄠˇ ', '跌倒': ' ㄉㄠˇ',
 }
 
@@ -58,7 +59,7 @@ def main():
             if '一' <= c <= '鿿':
                 chars.add(c)
     # 題庫和設定檔用到的字一定要有
-    for f in ['data/g1a.js', 'data/g1b.js', 'js/site.js', 'js/site-local.js', 'js/app.js', 'js/help.js']:
+    for f in ['data/g1a.js', 'data/g1b.js', 'data/c1a.js', 'js/site.js', 'js/site-local.js', 'js/app.js', 'js/help.js']:
         p = os.path.join(root, f)
         if os.path.exists(p):
             chars |= {c for c in open(p, encoding='utf-8').read() if '一' <= c <= '鿿'}

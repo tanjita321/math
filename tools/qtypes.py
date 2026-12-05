@@ -236,6 +236,9 @@ def check_q(q, lim):
     elif t == 'draw':
         d = q['draw']; assert 1 <= d['n'] <= 20 and 0 <= d['x'] < d['n'], qid
         if 'a' in q: assert q['a'] == d['n'] - d['x'], qid
+    elif t == 'hand':   # 國語手寫：{{hz:注音}} 寫國字、{{hp:字}} 寫注音、{{hw:n}} 一排 n 格
+        n = len(re.findall(r'\{\{h[zpw]:[^}]+\}\}', s))
+        assert n == len(q['a']) >= 1 and all(isinstance(x, str) and x for x in q['a']), (qid, s, q['a'])
     elif t == 'ring':
         r = q['ring']; assert q['a'] == [r['n'] // 10, r['n'] % 10, r['n']] and r['n'] <= 50, qid
     else:
