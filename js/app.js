@@ -9,11 +9,11 @@
   const banks = {};
   // 科目：數學 GRADES、國語 CGRADES（在 data/grades.js）
   const SUBJ_KEY = 'qm_subject';
-  const SUBJECTS = [{ id: 'math', name: '數學', icon: '🧮', list: () => GRADES }, { id: 'chinese', name: '國語', icon: '📖', list: () => window.CGRADES || [] }];
+  const SUBJECTS = [{ id: 'chinese', name: '國語', icon: '📖', list: () => window.CGRADES || [] }, { id: 'math', name: '數學', icon: '🧮', list: () => GRADES }];
   const allGrades = () => GRADES.concat(window.CGRADES || []);
   const findGrade = gid => allGrades().find(x => x.id === gid);
   const subjOf = gid => (window.CGRADES || []).some(x => x.id === gid) ? 'chinese' : 'math';
-  const curSubj = () => { try { return localStorage.getItem(SUBJ_KEY) || 'math'; } catch (e) { return 'math'; } };
+  const curSubj = () => { try { return sessionStorage.getItem(SUBJ_KEY) || 'chinese'; } catch (e) { return 'chinese'; } };   // 每次打開網站都先在國語
   // 手寫題（國字、注音、造句）要家長判，還沒判之前不算錯
   const isWrong = s => !!s && !s.last.correct && !s.last.pending;
 
@@ -78,13 +78,13 @@
         <button class="btn" id="homeHelp">${Z('📖 使用說明')}</button>
       </div>`;
     $('#homeHelp').onclick = () => Help.open('start');
-    $$('.subj').forEach(b => b.onclick = () => { try { localStorage.setItem(SUBJ_KEY, b.dataset.s); } catch (e) { } viewHome(); });
+    $$('.subj').forEach(b => b.onclick = () => { try { sessionStorage.setItem(SUBJ_KEY, b.dataset.s); } catch (e) { } viewHome(); });
   }
 
   /* ---------------- 單元列表 ---------------- */
   async function viewGrade(gid) {
     const g = findGrade(gid);
-    if (g) { try { localStorage.setItem(SUBJ_KEY, subjOf(gid)); } catch (e) { } }
+    if (g) { try { sessionStorage.setItem(SUBJ_KEY, subjOf(gid)); } catch (e) { } }
     if (!g || !g.ready) return viewMsg('這一冊還在準備中喔！');
     R.zy.on = zyFor(gid);
     app.innerHTML = '<p class="loading">載入中…</p>';
